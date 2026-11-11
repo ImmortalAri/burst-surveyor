@@ -1,24 +1,13 @@
-# Burst Surveyor
+# burst surveyor
 
-**AI-assisted FitBurst fitting, run by your coding agent.**
+burst surveyor fits dedispersed radio bursts with FitBurst, using a coding agent to run the fitting and review workflow. Give your agent this repository and your observations, and ask it to follow [AGENTS.md](AGENTS.md).
 
-Give your agent a folder of dedispersed burst observations. It runs the fits, inspects the profiles and residuals, attempts permitted rescues, and returns figures and verified reports. You get a ranked queue of events that may need attention.
+### Seven pulses
 
-## Give this to your agent
+A synthetic example after a follow-up fit recovered a missed pulse.
 
-Replace the two paths and paste this into your coding agent:
+![Seven synthetic pulses after a follow-up fit, showing the pulse profile, observed spectrum, reconstruction and residuals](examples/seven-pulse.png)
 
-```text
-Use https://github.com/ImmortalAri/burst-surveyor and follow AGENTS.md.
-Set up a fresh Python 3.12 environment.
+The agent inspects each fit and returns figures and verified reports, leaving persistent or ambiguous problems marked for review so that you can focus on the events that need attention. Model components can overlap in time and frequency, so they should not automatically be interpreted as separate physical pulses.
 
-Inputs: /absolute/path/to/my/npz-files
-Work: /absolute/path/to/a/new/run
-
-Complete the fitting and visual-review workflow, including permitted
-follow-ups. Return verified report.csv, report.json, decisions and figures.
-Leave persistent or ambiguous problems marked for review.
-```
-
-Observations and reports stay local. See the [input format](docs/reference.md), [agent instructions](AGENTS.md), and [detailed guide](docs/guide.md).
-
+Observations and generated reports stay local, and the [guide](docs/guide.md) explains the [input format](docs/reference.md), installation and fitting workflow in more detail.
