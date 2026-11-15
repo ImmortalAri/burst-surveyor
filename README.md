@@ -2,6 +2,8 @@
 
 burst surveyor fits dedispersed radio bursts with FitBurst, using a coding agent to run the fitting and review workflow. Give your agent this repository and your observations, and ask it to follow [AGENTS.md](AGENTS.md).
 
+For folded pulsar observations, ask for [pulsar mode](docs/selection.md#pulsar-profiles), which fits one complete rotation and handles emission across the phase boundary.
+
 ### Seven pulses
 
 A synthetic example after a follow-up fit recovered a missed pulse.
