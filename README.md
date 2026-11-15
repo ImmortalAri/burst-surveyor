@@ -2,6 +2,8 @@
 
 burst surveyor fits dedispersed radio bursts and folded pulsar profiles with FitBurst. Give your coding agent this repository and your observations, and ask it to follow [AGENTS.md](AGENTS.md).
 
+The examples below show the observed pulse profile and spectrum alongside the fitted reconstruction and residuals. 
+
 ### Seven pulses
 
 A synthetic example after a follow-up fit recovered a missed pulse.
