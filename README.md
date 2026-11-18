@@ -16,14 +16,6 @@ python -m burstsurveyor verify run
 
 ## Burst examples
 
-The examples below show the observed pulse profile and spectrum alongside the fitted reconstruction and residuals. Model components can overlap in time and frequency, so they should not automatically be interpreted as separate physical pulses.
-
-### Seven pulses
-
-The initial fit recovered six of the seven injected pulses. A positive residual triggered a follow-up fit that recovered the seventh.
-
-![Seven synthetic pulses after a follow-up fit, showing the pulse profile, observed spectrum, reconstruction and residuals](examples/seven-pulse.png)
-
 ## Optional review
 
 To generate figures and screen for possible missed components, use `prepare` as described in the [guide](docs/guide.md#figures-and-residuals). For review with a coding agent, see [AI-assisted review](docs/ai-assisted-review/README.md).
