@@ -18,6 +18,8 @@ The fit recovers two components near 24.5 and 36.5 ms and selects zero scatterin
 
 For a burst, the search averages usable frequency channels over the full band, halves and quarters. It looks for peaks at several smoothing widths. Their positions and widths supply starting estimates for Gaussian components, which are fitted jointly to the dynamic spectrum. The search tests models with and without a scattering tail and checks the residuals for missed emission. It scores each candidate by the reduction in noise-weighted squared error on the original grid and favors simpler fits when scores are close.
 
+The [methods walkthrough](docs/methods.md) follows the bundled observation from its first peak guesses through the scoring and stopping rules to the exported FitBurst parameters.
+
 The [fit gallery](examples/README.md) shows the bundled examples. The [selection guide](docs/selection.md) describes the search in each fitting mode.
 
 ## Reviewing fits
