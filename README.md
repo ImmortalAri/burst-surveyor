@@ -1,14 +1,10 @@
 # burst surveyor
 
-burst surveyor automatically fits dedispersed radio bursts and folded pulsar profiles. It estimates starting parameters from the observed intensity, compares models with different component counts and scattering, and exports the selected reconstruction on the original frequency and time grid using [FitBurst](https://github.com/CHIMEFRB/fitburst).
-
-## How the fit works
-
-For a burst, the search averages usable frequency channels over the full band and over narrower bands, then looks for peaks at several smoothing widths. Those peaks give starting times and widths for a joint fit to the dynamic spectrum. The search tries models with and without a scattering tail and checks the residuals for missed emission.
+burst surveyor automatically fits dedispersed radio bursts and folded pulsar profiles. It estimates starting parameters from the observed intensity, compares models with different component counts and with or without scattering, and uses [FitBurst](https://github.com/CHIMEFRB/fitburst) to reconstruct the selected model on the original frequency and time grid.
 
 ## Fit an observation
 
-Follow the [installation instructions](docs/guide.md#installation), then run the bundled example in a fresh output directory.
+Follow the [installation instructions](docs/guide.md#installation) for Python 3.12, then generate and fit the bundled two-pulse example.
 
 ```sh
 burstsurveyor example two-pulse.npz
@@ -16,10 +12,18 @@ burstsurveyor fit two-pulse.npz run --workers 1
 burstsurveyor verify run
 ```
 
-The expected fit has two components near 24.5 and 36.5 ms, with no scattering selected. `run/results.json` records the component count, scores and path to the reconstruction. To fit your own data, replace `two-pulse.npz` with an observation or a directory of NPZ files. [Example output](examples/README.md#bundled-two-pulse-example) · [Input format](docs/reference.md)
+The fit recovers two components near 24.5 and 36.5 ms and selects zero scattering. `run/results.json` records the component count, scores and path to the reconstruction. To fit your own data, replace `two-pulse.npz` with an [observation in NPZ format](docs/reference.md) or a directory of observations. Use a new output directory for each run.
 
-## Review and citation
+## How the fit works
 
-To generate figures and screen for possible missed components, use `prepare`. AI-assisted review is optional. [Review guide](docs/guide.md#figures-and-residuals) · [AI-assisted review](docs/ai-assisted-review/README.md)
+For a burst, the search averages usable frequency channels over the full band, halves and quarters. It looks for peaks at several smoothing widths. Their positions and widths supply starting estimates for Gaussian components, which are fitted jointly to the dynamic spectrum. The search tests models with and without a scattering tail and checks the residuals for missed emission. It scores each candidate by the reduction in noise-weighted squared error on the original grid and favors simpler fits when scores are close.
 
-If you publish results obtained with burst surveyor, cite the software and the FitBurst paper by Fonseca et al. (2024). [Software citation](CITATION.cff) · [FitBurst paper](https://doi.org/10.3847/1538-4365/ad27d6)
+The [fit gallery](examples/README.md) shows the bundled examples. The [selection guide](docs/selection.md) describes the search in each fitting mode.
+
+## Reviewing fits
+
+Use [`prepare`](docs/guide.md#figures-and-residuals) to generate figures and screen for possible missed components. You can inspect the results yourself or use the [optional AI-assisted review instructions](docs/ai-assisted-review/README.md).
+
+## Citation
+
+If you publish results obtained with burst surveyor, cite [the software](CITATION.cff) and [Fonseca et al. (2024)](https://doi.org/10.3847/1538-4365/ad27d6).
