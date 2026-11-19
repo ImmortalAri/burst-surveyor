@@ -23,44 +23,7 @@ burstsurveyor verify run
 
 ### Explore the two-pulse fit
 
-The search finds a peak at 24.5 ms in the full band and a weaker peak at 36.5 ms in the lower half of the band. It tries both a single scattered pulse and a model with two pulses. Open the views below to compare them. All five use the same time, frequency and intensity scales.
-
-<details open>
-<summary>Observation</summary>
-
-![Observed intensity after baseline subtraction. The later pulse is brightest near 490 MHz.](examples/two-pulse-views/observation.png)
-
-</details>
-
-<details>
-<summary>One-component fit</summary>
-
-![Single scattered component fitted at the brighter peak near 24.5 ms.](examples/two-pulse-views/one-component.png)
-
-</details>
-
-<details>
-<summary>One-component residual</summary>
-
-Subtracting the single scattered pulse leaves a patch of emission near 36.5 ms and 490 MHz. Both peaks were found in the initial search. This residual shows what the single component misses.
-
-![Residual intensity with the later, low-frequency pulse still visible.](examples/two-pulse-views/one-component-residual.png)
-
-</details>
-
-<details>
-<summary>Selected two-component fit</summary>
-
-![Two fitted Gaussian components, with the later component concentrated at lower frequencies.](examples/two-pulse-views/two-components.png)
-
-</details>
-
-<details>
-<summary>Two-component residual</summary>
-
-![Residual intensity after subtracting the selected fit. The patch near 36.5 ms is largely removed.](examples/two-pulse-views/two-component-residual.png)
-
-</details>
+The search finds a peak at 24.5 ms in the full band and a weaker peak at 36.5 ms in the lower half of the band. It tries both a single scattered pulse and a model with two pulses. [Compare the observation, fits and residuals.](https://immortalari.github.io/burst-surveyor/two-pulse.html)
 
 The single scattered pulse gives a gain of 5417.72. Two Gaussian components give 7085.52, and adding scattering gives 7085.45. The search selects two components without scattering. After refinement their arrival times at 600 MHz are 24.49 and 36.58 ms.
 
