@@ -10,3 +10,8 @@ The whole-window scores agreed within 0.1 percentage points for **4,305 of 4,445
 
 Among the 4,305 bursts with close scores, Surveyor and the catalog reference used different component counts in **2,998 (69.6%)**. The fitted count therefore describes one way to reconstruct the emission.
 
+## Channel timing
+
+We refitted 256 randomly sampled Catalog 2 intensity bursts with a shared time axis and with measured channel offsets. On-pulse weighted residual error fell in **215 of 253** bursts with on-pulse bins. The median reduction was 0.0059%. Among bursts with a catalog component narrower than one time bin, 140 of 149 improved.
+
+The component count stayed the same in 231 of 256 bursts. The scattering decision changed in 39. In 33 of those, the fitted nonzero timescale at 600 MHz was shorter than one time bin. These marginal tails are sensitive to the timing convention.
