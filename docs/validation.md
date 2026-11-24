@@ -15,7 +15,14 @@ Whole-window gain is the fraction of noise-weighted squared error removed relati
 
 Whole-window gains agreed within 0.1 percentage point for 4,350 of 4,445 v0.2.0 fits (97.9%). Of those fits, 3,093 (71.1%) used a different component count from the catalog.
 
-Pair recovery required each injected arrival to match a distinct fitted arrival within the smaller of two time bins and 45% of the pair separation. These rates apply to the tested pulse strengths and separations.
+### Blind injections
+
+| Noise data | Fitter | Fit time grid | Single pulses split | Weak pairs recovered |
+| --- | --- | --- | ---: | ---: |
+| Catalog 2 intensity | v0.2.0 | Measured per channel | 108/260 (41.5%) | 98/520 (18.8%) |
+| Catalog 2 intensity | v0.2.0 | Shared | 112/260 (43.1%) | 100/520 (19.2%) |
+
+Measured timing changed the split rate by −1.5 percentage points (95% interval −5.0 to +1.9) and pair recovery by −0.4 points (−2.1 to +1.3), using a paired bootstrap over noise backgrounds. In the injected pulse window, noise-weighted squared error fell in 720 of 770 paired exports (median reduction 0.0526%). [Protocol, per-injection results and scripts](https://raw.githubusercontent.com/ImmortalAri/burst-surveyor/main/docs/data/v0.2.0-timing-injections.zip)
 
 ## Channel timing
 
