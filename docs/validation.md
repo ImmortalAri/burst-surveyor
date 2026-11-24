@@ -15,6 +15,8 @@ Whole-window gain is the fraction of noise-weighted squared error removed relati
 
 Whole-window gains agreed within 0.1 percentage point for 4,350 of 4,445 v0.2.0 fits (97.9%). Of those fits, 3,093 (71.1%) used a different component count from the catalog.
 
+Pair recovery required each injected arrival to match a distinct fitted arrival within the smaller of two time bins and 45% of the pair separation. These rates apply to the tested pulse strengths and separations.
+
 ## Channel timing
 
 Measured channel offsets were available for 4,457 of 4,464 observations in the v0.2.0 run. Compared with the v0.1.1 fits on a shared time grid, v0.2.0 had higher whole-window gain in 3,732 of 4,455 fits (83.8%). On-pulse error fell in 3,679 of 4,393 bursts (83.7%), with a median reduction of 0.00849%.

@@ -22,7 +22,7 @@ The [methods walkthrough](docs/methods.md) follows the bundled observation from 
 
 The [fit gallery](examples/README.md) shows the bundled examples. The [selection guide](docs/selection.md) describes the search in each fitting mode.
 
-The [validation results](docs/validation.md) show how closely the reconstructions match the catalog fits and how reliably the search recovers individual pulses.
+The [validation results](docs/validation.md) compare reconstructions with the CHIME/FRB Catalog 2 fits and report false splits and weak-pair recovery in blind pulse injections.
 
 ## Reviewing fits
 
