@@ -20,10 +20,6 @@ For a burst, the search averages usable frequency channels over the full band, h
 
 The [methods walkthrough](docs/methods.md) follows the bundled observation from its first peak guesses through the scoring and stopping rules to the exported FitBurst parameters.
 
-The [fit gallery](examples/README.md) shows the bundled examples. The [selection guide](docs/selection.md) describes the search in each fitting mode.
-
-The [validation results](docs/validation.md) compare reconstructions with the CHIME/FRB Catalog 2 fits and report false splits and weak-pair recovery in blind pulse injections.
-
 ## Reviewing fits
 
 Use [`prepare`](docs/guide.md#figures-and-residuals) to generate figures and screen for possible missed components. You can inspect the results yourself or use the [optional AI-assisted review instructions](docs/ai-assisted-review/README.md).
