@@ -55,8 +55,9 @@ million native work units. The optional temporal retry allows ten iterations,
 between numerical calls. Native work weights each evaluation by the number of
 pixels and, for derivative evaluations, the number of model components.
 
-Batch workers have a ten-minute emergency watchdog per event and stage. A
-timed-out initial fit or export is recorded as failed and the batch continues.
+The default `--workers auto` limits simultaneous observations by CPU affinity or process CPU count, the CPU quota on Linux, and estimated memory per observation. It reserves the larger of 512 MiB and 10% of available RAM. On Linux, admission also checks free space under each visible cgroup memory limit. An explicit `--workers N` sets the process limit and keeps memory admission active. The primary and export stage seals record the worker limit and peak active count.
+
+A single worker runs without a pool. Bounded fits keep a supervised child process so the ten-minute emergency watchdog can terminate a stalled fit or export. The batch records the timed-out event as failed and continues.
 A timed-out retry records the failure alongside the preserved baseline.
 Schedule and CPU speed affect completion time. Compare the exported
 reconstruction and model parameters with numerical tolerances across platforms.

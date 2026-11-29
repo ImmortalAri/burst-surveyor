@@ -11,7 +11,9 @@ import tempfile
 import time
 import uuid
 
-from ._dispatch import EVENT_WATCHDOG_SECONDS, MAX_WORKERS, RESERVE_MIB, dispatch, run_isolated
+from ._dispatch import (
+    EVENT_WATCHDOG_SECONDS, RESERVE_FRACTION, RESERVE_MIB, dispatch, run_isolated, worker_setting,
+)
 from ._upstream import resolve_exporter
 from ._storage import read, run_lock, sha256, utc, write
 
@@ -65,7 +67,7 @@ def _method(mode="bounded", exporter=None):
     science = here / "science"
     sources = [
         here / name
-        for name in ("batch.py", "_dispatch.py", "_storage.py", "_upstream.py")
+        for name in ("batch.py", "_cgroups.py", "_dispatch.py", "_storage.py", "_upstream.py")
     ]
     sources.append(here / "data" / "fitburst-source.json")
     sources.extend(
@@ -77,7 +79,7 @@ def _method(mode="bounded", exporter=None):
         product_version = "source-tree"
     return {
         "schema_version": SCHEMA,
-        "product": "Burst Surveyor",
+        "product": "burst surveyor",
         "product_version": product_version,
         "python": platform.python_version(),
         "packages": {
@@ -90,6 +92,7 @@ def _method(mode="bounded", exporter=None):
             "mode": mode,
             "exporter": exporter,
             "reserve_mib": RESERVE_MIB,
+            "reserve_fraction": RESERVE_FRACTION,
             "threads_per_worker": 1,
             **({"event_watchdog_seconds": EVENT_WATCHDOG_SECONDS} if mode == "bounded" else {}),
         },
@@ -412,7 +415,7 @@ def _run_stage(directory, paths, manifest, stage, workers, primary):
             bounded = manifest["method"]["policy"]["mode"] == "bounded"
             metrics = dispatch(
                 todo,
-                min(workers, max(1, len(todo))),
+                workers,
                 task,
                 _run_bounded_task if bounded else _run_task,
                 commit,
@@ -502,18 +505,13 @@ def _summary(directory, manifest):
     }
 
 
-def fit(inputs, output, *, workers=3, resume=False, defer_memory=False, mode="bounded", exporter=None):
+def fit(inputs, output, *, workers="auto", resume=False, defer_memory=False, mode="bounded", exporter=None):
     """Fit one NPZ or an NPZ directory; return the sealed, JSON-serializable result summary.
 
     Completed event receipts survive interruption. Resume using the same input roster,
     method, dependency versions and worker policy. Each event uses the validated bounded fit.
     """
-    if (
-        isinstance(workers, bool)
-        or not isinstance(workers, int)
-        or not 1 <= workers <= MAX_WORKERS
-    ):
-        raise ValueError(f"workers must be an integer between 1 and {MAX_WORKERS}")
+    workers = worker_setting(workers)
     if type(defer_memory) is not bool:
         raise ValueError("defer_memory must be a boolean")
     if mode not in {'bounded', 'scintillation', 'combined', 'pulsar'}:
@@ -541,6 +539,8 @@ def fit(inputs, output, *, workers=3, resume=False, defer_memory=False, mode="bo
         if resume:
             manifest = _manifest(directory)
             _check_inputs(paths, manifest)
+            if workers == "auto":
+                workers = manifest["workers"]
             _require(
                 manifest["workers"] == workers, "Resume with the original worker count"
             )

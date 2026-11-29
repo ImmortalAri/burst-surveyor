@@ -74,16 +74,15 @@ def event_mode(run, event):
 
 def load_for_review(path, scratch, source_hash, *, wait_seconds=30, mode="bounded"):
 
-    import psutil
-    from ._dispatch import estimate_bytes, RESERVE_MIB, MIB
+    from ._dispatch import MIB, estimate_bytes, memory_budget
     from .science import inspect_npz, load_event
 
-    needed = estimate_bytes(inspect_npz(path)) + RESERVE_MIB * MIB
+    needed = estimate_bytes(inspect_npz(path))
     deadline = time.monotonic() + wait_seconds
-    while psutil.virtual_memory().available < needed:
+    while memory_budget() < needed:
         if time.monotonic() >= deadline:
             raise RuntimeError(
-                f"Review needs {needed / MIB:.0f} MiB of available memory; retry when available"
+                f"Review needs {needed / MIB:.0f} MiB of available memory beyond the system reserve"
             )
         time.sleep(1)
     data, entry = load_event(path, scratch, mode=mode)

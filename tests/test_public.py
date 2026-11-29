@@ -39,7 +39,7 @@ class PublicContractTests(unittest.TestCase):
         for subcommand in ("fit", "verify", "prepare", "decide", "finish", "doctor"):
             self.assertRegex(help_text, rf"(?m)^\s+{subcommand}\s+\S")
         doctor = json.loads(subprocess.check_output(command + ["doctor"]))
-        self.assertEqual(doctor["product"], "Burst Surveyor")
+        self.assertEqual(doctor["product"], "burst surveyor")
         self.assertNotIn("version", doctor)
 
     def test_machine_schemas(self):

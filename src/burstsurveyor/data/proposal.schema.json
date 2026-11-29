@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Burst Surveyor temporal proposal",
+  "title": "burst surveyor temporal proposal",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version","event_id","source_sha256","action","time_bins","channel_bins"],

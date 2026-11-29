@@ -1,4 +1,4 @@
-"""Fixed-timing spectral rescue using Burst Surveyor v0.2.0 channel amplitudes."""
+"""Fixed-timing spectral rescue using burst surveyor v0.2.0 channel amplitudes."""
 
 import numpy as np
 

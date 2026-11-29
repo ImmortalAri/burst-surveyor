@@ -70,7 +70,7 @@ def run_lock(directory):
             lock()
         except OSError as error:
             raise RuntimeError(
-                f"Another process owns this Burst Surveyor run: {directory}"
+                f"Another process owns this burst surveyor run: {directory}"
             ) from error
         try:
             yield

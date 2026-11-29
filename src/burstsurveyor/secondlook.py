@@ -417,10 +417,9 @@ def _attempt_from_prediction(source, event, native, prediction, packet, director
 
 def second_look(run, inputs, output, *, proposal=None, limit=8, resume=False):
     """Evaluate at most one additional pulse per routed event into a separate output."""
-    import psutil
     from .batch import _method, _run_exporter, verify
     from .science import inspect_npz
-    from ._dispatch import estimate_bytes, RESERVE_MIB, MIB
+    from ._dispatch import estimate_bytes, memory_budget
     from threadpoolctl import threadpool_limits
 
     if type(limit) is not int or limit < 1:
@@ -510,10 +509,7 @@ def second_look(run, inputs, output, *, proposal=None, limit=8, resume=False):
                         raise ValueError("This input has no usable baseline")
                     info = inspect_npz(source)
                     wait_until = time.monotonic() + 30
-                    while (
-                        psutil.virtual_memory().available
-                        < estimate_bytes(info) + RESERVE_MIB * MIB
-                    ):
+                    while memory_budget() < estimate_bytes(info):
                         if time.monotonic() >= wait_until:
                             raise RuntimeError(
                                 "Second look needs more available memory. Resume when available."

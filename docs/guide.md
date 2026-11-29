@@ -2,33 +2,35 @@
 
 ## Installation
 
-Use a fresh environment with standard 64-bit CPython 3.12 through 3.15. We recommend [Python 3.15.2](https://www.python.org/downloads/release/python-3152/). Install from PyPI and check the default burst exporter.
+Use a fresh environment with standard 64-bit CPython 3.12 through 3.15. Install from PyPI and check the default burst exporter.
 
 ```sh
 python -m pip install burst-surveyor
 python -m burstsurveyor doctor
 ```
 
-For the exact dependency versions tested with v0.4.1, use the wheel and constraints from the [GitHub release](https://github.com/ImmortalAri/burst-surveyor/releases/tag/v0.4.1).
+The [GitHub releases](https://github.com/ImmortalAri/burst-surveyor/releases) include tested dependency constraints and the optional FitBurst wheel. For the current release, install the default package with these constraints.
 
 ```sh
-python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/download/v0.4.1/constraints.txt https://github.com/ImmortalAri/burst-surveyor/releases/download/v0.4.1/burst_surveyor-0.4.1-py3-none-any.whl
+python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/latest/download/constraints.txt burst-surveyor
 ```
 
-Folded pulsars, experimental spectral modes and FitBurst reference exports also need the separate FitBurst wheel. Install it in the same environment.
+Folded pulsars, experimental spectral modes and reference exports require FitBurst. Install its wheel from the same release. The following command uses the current release.
 
 ```sh
-python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/download/v0.4.1/constraints.txt https://github.com/ImmortalAri/burst-surveyor/releases/download/v0.4.1/fitburst-0.1.0-py3-none-any.whl
+python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/latest/download/constraints.txt https://github.com/ImmortalAri/burst-surveyor/releases/latest/download/fitburst-0.1.0-py3-none-any.whl
 python -m burstsurveyor doctor --exporter fitburst
 ```
 
-From a source checkout, use `python -m pip install -c constraints.txt .` for the default installation, or `python -m pip install -c constraints.txt --find-links vendor ".[fitburst]"` for both exporters.
+From a source checkout, use `python -m pip install -c constraints.txt .` to run that revision. Use `python -m pip install -c constraints.txt --find-links vendor ".[fitburst]"` for both exporters.
 
 ## Fit an observation
 
+For a directory, `fit` and `prepare` size the worker pool from the pending observations, CPU allocation and available memory. Use `--workers N` to set a process limit. Each fit uses one numerical thread.
+
 ```sh
 burstsurveyor example two-pulse.npz
-burstsurveyor fit two-pulse.npz run --workers 1
+burstsurveyor fit two-pulse.npz run
 burstsurveyor verify run
 ```
 
@@ -47,7 +49,7 @@ python -m burstsurveyor plot run --event 179014e0591b80d892ece0ac --input two-pu
 For a profile covering one complete rotation, include the period in seconds as `period_s` in the acquisition metadata and select [pulsar mode](selection.md#pulsar-profiles).
 
 ```sh
-python -m burstsurveyor fit folded-profile.npz pulsar-run --mode pulsar --workers 1
+python -m burstsurveyor fit folded-profile.npz pulsar-run --mode pulsar
 ```
 
 ## Figures and residuals
@@ -55,7 +57,7 @@ python -m burstsurveyor fit folded-profile.npz pulsar-run --mode pulsar --worker
 To generate figures and screen the residuals as part of a fit, use `prepare` with a new working directory.
 
 ```sh
-python -m burstsurveyor prepare two-pulse.npz review-run --workers 1
+python -m burstsurveyor prepare two-pulse.npz review-run
 ```
 
 Open `review-run/review/review.html` to inspect the observed spectrum, pulse profile, fitted reconstruction and residuals. In bounded mode, `prepare` can test one additional component per event when a peak is missing from the fit and leaves positive residuals in both channel folds. The queue shows the selected reconstruction after the follow-up. The initial fit is in `review-run/fit`. Resume interrupted preparation with the same arguments and `--resume`.

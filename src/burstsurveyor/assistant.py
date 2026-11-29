@@ -9,6 +9,7 @@ import tempfile
 
 import numpy as np
 
+from ._dispatch import worker_setting
 from ._storage import read, run_lock, sha256, write
 from ._upstream import resolve_exporter
 from .batch import _run_exporter, fit, verify
@@ -274,9 +275,10 @@ def _review_queue(ws, summary):
     return publish(ws / "review", rows, dict(baseline_seal_sha256=sha256(ws / "fit/seal.json"), session_sha256=sha256(ws / "session.json")))
 
 
-def prepare(inputs, workspace, *, workers=3, resume=False, auto_rescue=True, mode="bounded", exporter=None):
+def prepare(inputs, workspace, *, workers="auto", resume=False, auto_rescue=True, mode="bounded", exporter=None):
     """Produce the sealed fit and evidence packets for assistant inspection."""
     inputs, ws = Path(inputs).resolve(), Path(workspace).resolve()
+    workers = worker_setting(workers)
     if not resume:
         exporter = resolve_exporter(mode, exporter)
         ws.mkdir(parents=True, exist_ok=False)
@@ -285,6 +287,8 @@ def prepare(inputs, workspace, *, workers=3, resume=False, auto_rescue=True, mod
     with run_lock(ws):
         if resume:
             existing = read(ws / "session.json")
+            if workers == "auto":
+                workers = existing["workers"]
             saved = existing.get("exporter", "fitburst")
             exporter = resolve_exporter(mode, saved if exporter is None else exporter)
             _check(

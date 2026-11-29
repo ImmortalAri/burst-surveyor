@@ -3,7 +3,7 @@
 __version__ = "0.5.0.dev0"
 
 
-def fit(inputs, output, *, workers=3, resume=False, mode="bounded", exporter=None):
+def fit(inputs, output, *, workers="auto", resume=False, mode="bounded", exporter=None):
     """Fit one NPZ or a directory and return the verified batch summary."""
     from .batch import fit as batch_fit
 

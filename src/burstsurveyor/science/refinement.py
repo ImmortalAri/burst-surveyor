@@ -23,7 +23,7 @@ def added_overlap(candidate, incumbent, config):
     """Does an added component coincide with another arrival at 600 MHz?"""
     if candidate["n"] <= incumbent["n"]:
         return False
-    components = np.asarray(candidate["x"][:5 * candidate["n"]]).reshape(-1, 5)
+    components = np.asarray(candidate["x"][:5 * candidate["n"]], dtype=float).reshape(-1, 5)
     times = components[:, 1]
     old_times = np.asarray(incumbent["x"][1:5 * incumbent["n"]:5])
     _, matched = linear_sum_assignment(abs(old_times[:, None] - times))

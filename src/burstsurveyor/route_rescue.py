@@ -3,10 +3,9 @@
 from pathlib import Path
 import tempfile
 
-import psutil
 from threadpoolctl import threadpool_limits
 
-from ._dispatch import MIB, RESERVE_MIB, estimate_bytes, run_isolated
+from ._dispatch import estimate_bytes, memory_budget, run_isolated
 from ._storage import read, sha256, write
 from .batch import _method, _run_exporter, verify
 from .review import find_event
@@ -78,7 +77,7 @@ def route_rescue(run, source, output):
     if event["status"] not in {"provisional", "unresolved"}:
         raise ValueError(f"Routed rescue cannot inspect an event marked {event['status']}")
     member = next(e for e in manifest["events"] if e["id"] == event["id"])
-    if psutil.virtual_memory().available < estimate_bytes(member) + RESERVE_MIB * MIB:
+    if memory_budget() < estimate_bytes(member):
         raise RuntimeError("Routed rescue needs more available memory")
 
     here = Path(__file__).resolve().parent

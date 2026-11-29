@@ -6,6 +6,15 @@ from pathlib import Path
 import sys
 
 
+def _workers(value):
+    from ._dispatch import worker_setting
+
+    try:
+        return worker_setting(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+
+
 def _parser():
     parser = argparse.ArgumentParser(
         prog="burstsurveyor",
@@ -15,7 +24,6 @@ def _parser():
     fit = sub.add_parser("fit", help="fit one NPZ file or a directory and export the reconstructions")
     fit.add_argument("inputs", type=Path)
     fit.add_argument("output", type=Path)
-    fit.add_argument("--workers", type=int, choices=(1, 2, 3), default=3)
     fit.add_argument('--mode', choices=('bounded', 'scintillation', 'combined', 'pulsar'), default='bounded',
                      help='bounded is the default; pulsar fits folded profiles with period metadata')
     fit.add_argument(
@@ -49,12 +57,13 @@ def _parser():
     )
     prepare.add_argument("inputs", type=Path)
     prepare.add_argument("workspace", type=Path)
-    prepare.add_argument("--workers", type=int, choices=(1, 2, 3), default=3)
     prepare.add_argument("--resume", action="store_true")
     prepare.add_argument("--no-auto-rescue", action="store_true")
     prepare.add_argument("--mode", choices=("bounded", "combined", "scintillation", "pulsar"), default="bounded",
                          help="bounded is the default; pulsar fits one complete folded rotation")
     for command in (fit, prepare):
+        command.add_argument("--workers", type=_workers, default="auto", metavar="auto|N",
+                             help="worker limit (default: auto)")
         command.add_argument(
             "--exporter", choices=("internal", "fitburst"),
             help="use the internal model for bounded fits (default), or the pinned FitBurst renderer",
@@ -169,7 +178,7 @@ def _run(args):
             renderer = pulse.__name__
 
         return dict(
-            product="Burst Surveyor",
+            product="burst surveyor",
             python=sys.version.split()[0],
             exporter=args.exporter,
             renderer=renderer,

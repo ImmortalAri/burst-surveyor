@@ -83,12 +83,12 @@ jobs:
           python -c "from importlib.util import find_spec; assert find_spec('fitburst') is None"
           burstsurveyor --help
           burstsurveyor doctor
-          burstsurveyor fit examples/two-pulse.npz run --workers 1
+          burstsurveyor fit examples/two-pulse.npz run
           burstsurveyor verify run
       - name: Run the default regression suite
         run: |
           burstsurveyor example two-pulse.npz
-          burstsurveyor prepare two-pulse.npz review-run --workers 1
+          burstsurveyor prepare two-pulse.npz review-run
           burstsurveyor verify review-run/fit
           python -m pytest -q
       - name: Test optional FitBurst installation and reference export

@@ -1,6 +1,6 @@
 {
   "$schema":"https://json-schema.org/draft/2020-12/schema",
-  "title":"Burst Surveyor sealed batch summary",
+  "title":"burst surveyor sealed batch summary",
   "type":"object",
   "required":["schema_version","inputs","exported","statuses","events"],
   "properties":{
