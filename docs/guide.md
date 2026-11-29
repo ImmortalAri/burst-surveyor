@@ -2,23 +2,23 @@
 
 ## Installation
 
-Use a fresh environment with standard 64-bit CPython 3.12 through 3.15. We recommend [Python 3.15.2](https://www.python.org/downloads/release/python-3152/). Install from PyPI and check the default burst exporter.
+Use a fresh environment with standard 64-bit CPython 3.12 through 3.15. Install from PyPI and check the default burst exporter.
 
 ```sh
 python -m pip install burst-surveyor
 python -m burstsurveyor doctor
 ```
 
-For the exact dependency versions tested with v0.4.1, use the wheel and constraints from the [GitHub release](https://github.com/ImmortalAri/burst-surveyor/releases/tag/v0.4.1).
+For the exact dependency versions tested with v0.4.2, use the wheel and constraints from the [GitHub release](https://github.com/ImmortalAri/burst-surveyor/releases/tag/v0.4.2).
 
 ```sh
-python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/download/v0.4.1/constraints.txt https://github.com/ImmortalAri/burst-surveyor/releases/download/v0.4.1/burst_surveyor-0.4.1-py3-none-any.whl
+python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/download/v0.4.2/constraints.txt https://github.com/ImmortalAri/burst-surveyor/releases/download/v0.4.2/burst_surveyor-0.4.2-py3-none-any.whl
 ```
 
 Folded pulsars, experimental spectral modes and FitBurst reference exports also need the separate FitBurst wheel. Install it in the same environment.
 
 ```sh
-python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/download/v0.4.1/constraints.txt https://github.com/ImmortalAri/burst-surveyor/releases/download/v0.4.1/fitburst-0.1.0-py3-none-any.whl
+python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/download/v0.4.2/constraints.txt https://github.com/ImmortalAri/burst-surveyor/releases/download/v0.4.2/fitburst-0.1.0-py3-none-any.whl
 python -m burstsurveyor doctor --exporter fitburst
 ```
 
