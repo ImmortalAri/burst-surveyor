@@ -56,6 +56,10 @@ class WorkerSizingTests(unittest.TestCase):
             with (patch.object(os, "sched_getaffinity", create=True, side_effect=OSError),
                   patch.object(os, "process_cpu_count", create=True, return_value=2)):
                 self.assertEqual(_dispatch.cpu_capacity(), 2)
+            with (patch.object(os, "sched_getaffinity", create=True, side_effect=OSError),
+                  patch.object(os, "process_cpu_count", create=True, return_value=None),
+                  patch.object(os, "cpu_count", return_value=4)):
+                self.assertEqual(_dispatch.cpu_capacity(), 4)
 
     def test_numeric_override_and_defaults(self):
         parser = _parser()
@@ -67,15 +71,17 @@ class WorkerSizingTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 _dispatch.worker_setting(value)
 
-    def test_one_task_avoids_the_pool(self):
-        commits = []
-        with (patch.object(_dispatch, "ProcessPoolExecutor", side_effect=AssertionError),
-              patch.object(_dispatch, "ThreadPoolExecutor", side_effect=AssertionError),
-              patch.object(_dispatch, "available_bytes", return_value=8_000*MIB)):
-            stats = _dispatch.dispatch(events(1), "auto", lambda _: 12, lambda n: n+1,
-                                       lambda _, task, result: commits.append((task, result)))
-        self.assertEqual(commits, [(12, 13)])
-        self.assertEqual(stats["worker_limit"], 1)
+    def test_single_worker_runs_in_the_coordinator(self):
+        for count, setting in [(1, "auto"), (3, 1)]:
+            with (self.subTest(count=count, setting=setting),
+                  patch.object(_dispatch, "ProcessPoolExecutor", side_effect=AssertionError),
+                  patch.object(_dispatch, "ThreadPoolExecutor", side_effect=AssertionError),
+                  patch.object(_dispatch, "available_bytes", return_value=8_000*MIB)):
+                pids = []
+                stats = _dispatch.dispatch(events(count), setting, lambda entry: entry, lambda _: os.getpid(),
+                                           lambda event, task, pid: pids.append(pid))
+                self.assertEqual(pids, [os.getpid()] * count)
+                self.assertEqual(stats["worker_limit"], 1)
 
     def test_multiple_workers_use_one_blas_thread_and_agg(self):
         results = []

@@ -1,4 +1,4 @@
-"""Prepare README links in a temporary distribution checkout."""
+"""Prepare release links and check metadata in a temporary distribution checkout."""
 
 import argparse
 import re
@@ -11,13 +11,16 @@ REPOSITORY = "ImmortalAri/burst-surveyor"
 
 def prepare(source, ref):
     version = tomllib.loads((source / "pyproject.toml").read_text("utf-8"))["project"]["version"]
-    citation = re.search(r'^version: *"([^"]+)"$', (source / "CITATION.cff").read_text("utf-8"), re.M)
+    cff = (source / "CITATION.cff").read_text("utf-8")
+    citation = re.search(r'^version: *"([^"]+)"$', cff, re.M)
     module = (source / "src/burstsurveyor/__init__.py").read_text("utf-8")
     if not citation or citation[1] != version or f'__version__ = "{version}"' not in module:
         raise ValueError("Package, module and citation versions differ")
     if ref.startswith("v"):
         if ref != f"v{version}":
             raise ValueError(f"Release tag {ref} differs from package version {version}")
+        if not re.search(r"^date-released:\s*\S+", cff, re.M):
+            raise ValueError("Set date-released in CITATION.cff before tagging a release")
     elif not re.fullmatch(r"[0-9a-f]{40}", ref):
         raise ValueError("Expected a release tag or a full commit hash")
 
@@ -39,6 +42,13 @@ def prepare(source, ref):
     # The closing bracket alone matches the outer link around a linked image.
     text = re.sub(r"(!?\[[^\[\]\n]*\]|\])\(([^\s)]+)\)", resolve, readme.read_text("utf-8"))
     readme.write_text(text, "utf-8")
+
+    # Validation archives stay in the repository. Installed docs link to this revision.
+    validation = source / "docs/validation.md"
+    raw = f"https://raw.githubusercontent.com/{REPOSITORY}/{ref}/docs/"
+    text = re.sub(r"(?<=\]\()(data/[^\s)]+\.zip)(?=\))", lambda m: raw + m[1],
+                  validation.read_text("utf-8"))
+    validation.write_text(text, "utf-8")
 
 
 if __name__ == "__main__":

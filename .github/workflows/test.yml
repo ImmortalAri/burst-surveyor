@@ -24,7 +24,9 @@ jobs:
           BUILD_REF: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
         run: |
           python vendor/verify.py
-          python -m pip install build twine
+          python -m pip install build twine check-jsonschema
+          check-jsonschema --default-filetype yaml --schemafile \
+            https://raw.githubusercontent.com/citation-file-format/citation-file-format/396f738fb025b1d8acdb02a56ffc923f95dc8999/schema.json CITATION.cff
           source_dir="$RUNNER_TEMP/package-source"
           mkdir -p "$source_dir"
           git archive HEAD | tar -x -C "$source_dir"
@@ -40,14 +42,18 @@ jobs:
 
           wheel, = Path('dist').glob('*.whl')
           source, = Path('dist').glob('*.tar.gz')
+          studies = {p.name for p in Path('docs/data').glob('*.zip')}
           with ZipFile(wheel) as archive:
               prefix = next(n for n in archive.namelist() if n.endswith('.dist-info/METADATA')).removesuffix('METADATA')
               for path in ['LICENSE', 'vendor/NOTICE.md', 'vendor/FITBURST-LICENSE.txt']:
                   assert archive.read(prefix + 'licenses/' + path) == Path(path).read_bytes(), path
+              assert studies.isdisjoint(Path(n).name for n in archive.namelist())
           with tarfile.open(source) as archive:
               paths = {n.partition('/')[2] for n in archive.getnames()}
               assert {'examples/two-pulse.npz', 'examples/route-rescue-crowded.npz',
                       'vendor/fitburst-0.1.0-py3-none-any.whl', 'docs/guide.md'} <= paths
+              assert studies.isdisjoint(Path(n).name for n in paths)
+              assert {p.as_posix() for p in Path('tests').rglob('*') if p.is_file()} <= paths
       - uses: actions/upload-artifact@v4
         with:
           name: burst-surveyor-distributions
@@ -63,6 +69,8 @@ jobs:
         python: ['3.12', '3.13', '3.14', '3.15']
         archive: ['whl', 'tar.gz']
     runs-on: ${{ matrix.os }}
+    env:
+      TEST_SOURCE: ${{ matrix.archive == 'tar.gz' && 'unpacked' || '.' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -73,34 +81,41 @@ jobs:
         with:
           name: burst-surveyor-distributions
           path: dist
+      - name: Unpack the source distribution for its regression tests
+        if: matrix.archive == 'tar.gz'
+        run: |
+          mkdir unpacked
+          tar -xzf dist/*.tar.gz -C unpacked --strip-components=1
       - name: Test default installation without FitBurst
         env:
           EXPECTED_PYTHON: ${{ matrix.python }}
         run: |
           python -c 'import os, sys, sysconfig; assert sys.implementation.name == "cpython" and sys.version_info[:2] == tuple(map(int, os.environ["EXPECTED_PYTHON"].split("."))) and not sysconfig.get_config_var("Py_GIL_DISABLED")'
-          python -m pip install -c constraints.txt dist/*.${{ matrix.archive }} pytest
+          python -m pip install -c "$TEST_SOURCE/constraints.txt" dist/*.${{ matrix.archive }} pytest
           python -m pip check
           python -c "from importlib.util import find_spec; assert find_spec('fitburst') is None"
           burstsurveyor --help
           burstsurveyor doctor
-          burstsurveyor fit examples/two-pulse.npz run
+          burstsurveyor fit "$TEST_SOURCE/examples/two-pulse.npz" run
           burstsurveyor verify run
       - name: Run the default regression suite
         run: |
           burstsurveyor example two-pulse.npz
           burstsurveyor prepare two-pulse.npz review-run
           burstsurveyor verify review-run/fit
+          cd "$TEST_SOURCE"
           python -m pytest -q
       - name: Test optional FitBurst installation and reference export
         run: |
           artifact=(dist/*.${{ matrix.archive }})
-          python -m pip install -c constraints.txt --find-links vendor "${artifact[0]}[fitburst]"
+          python -m pip install -c "$TEST_SOURCE/constraints.txt" --find-links "$TEST_SOURCE/vendor" "${artifact[0]}[fitburst]"
           python -m pip check
           burstsurveyor doctor --exporter fitburst
-          burstsurveyor fit examples/two-pulse.npz reference-run --workers 1 --exporter fitburst
+          burstsurveyor fit "$TEST_SOURCE/examples/two-pulse.npz" reference-run --workers 1 --exporter fitburst
           burstsurveyor verify reference-run
       - name: Run the FitBurst regression suite
         run: |
+          cd "$TEST_SOURCE"
           python -m pytest -q
       - name: Check both exports against the bundled example
         shell: python

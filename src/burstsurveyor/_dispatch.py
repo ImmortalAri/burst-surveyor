@@ -174,7 +174,8 @@ def cpu_capacity():
     try:
         logical = len(os.sched_getaffinity(0))
     except (AttributeError, OSError):
-        logical = getattr(os, "process_cpu_count", os.cpu_count)() or 1
+        process_count = getattr(os, "process_cpu_count", None)
+        logical = (process_count() if process_count else None) or os.cpu_count() or 1
     return max(1, _cgroups.cpu_limit(logical))
 
 
