@@ -3,6 +3,7 @@
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 import multiprocessing
+from multiprocessing.connection import wait as wait_for_sentinel
 import os
 from pathlib import Path
 import tempfile
@@ -26,6 +27,19 @@ def _write_worker_result(result_path, work, args):
     write(result_path, work(*args))
 
 
+def _close_worker(process, grace=0):
+    if not wait_for_sentinel([process.sentinel], grace):
+        process.terminate()
+        if not wait_for_sentinel([process.sentinel], 2):
+            process.kill()
+            wait_for_sentinel([process.sentinel])
+    # Process.start() polls all multiprocessing children. Serialize the POSIX
+    # waitpid calls with startup and leave the blocking watchdog wait outside.
+    with _SPAWN_LOCK:
+        process.join()
+        process.close()
+
+
 def run_isolated(work, args, *, scratch, timeout=EVENT_WATCHDOG_SECONDS):
     """Run one event in a killable process. Never return a partial result."""
     with tempfile.TemporaryDirectory(dir=scratch) as temporary:
@@ -35,20 +49,16 @@ def run_isolated(work, args, *, scratch, timeout=EVENT_WATCHDOG_SECONDS):
         with _spawn_environment():
             process.start()
         try:
-            process.join(timeout)
-            if process.is_alive():
+            if not wait_for_sentinel([process.sentinel], timeout):
                 raise TimeoutError(f"Emergency event watchdog exceeded {timeout:g} seconds")
-            if process.exitcode != 0:
-                raise RuntimeError(f"Event worker exited with code {process.exitcode}")
+            with _SPAWN_LOCK:
+                process.join()
+                exitcode = process.exitcode
+            if exitcode != 0:
+                raise RuntimeError(f"Event worker exited with code {exitcode}")
             return read(result_path)
         finally:
-            if process.is_alive():
-                process.terminate()
-                process.join(2)
-                if process.is_alive():
-                    process.kill()
-                    process.join()
-            process.close()
+            _close_worker(process)
 
 
 def _serve_worker(connection):
@@ -107,14 +117,7 @@ class IsolatedWorker:
         if self.process is None:
             return False
         self.connection.close()
-        self.process.join(0.2)
-        if self.process.is_alive():
-            self.process.terminate()
-            self.process.join(2)
-            if self.process.is_alive():
-                self.process.kill()
-                self.process.join()
-        self.process.close()
+        _close_worker(self.process, grace=0.2)
         self.process = self.connection = None
         return True
 

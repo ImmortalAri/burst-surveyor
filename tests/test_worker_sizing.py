@@ -5,7 +5,7 @@ import os
 import tempfile
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from burstsurveyor import _cgroups, _dispatch
 from burstsurveyor.cli import _parser
@@ -89,6 +89,22 @@ class WorkerSizingTests(unittest.TestCase):
             self.assertEqual(result["backend"], "Agg")
             self.assertEqual(set(result["threads"]), {"1"})
             self.assertTrue(all(n == 1 for n in result["blas"]))
+
+    def test_worker_exit_waits_outside_spawn_lock_and_reaps_inside(self):
+        process = Mock()
+        process.join.side_effect = lambda: self.assertTrue(_dispatch._SPAWN_LOCK.locked())
+        process.close.side_effect = lambda: self.assertTrue(_dispatch._SPAWN_LOCK.locked())
+
+        def ready(handles, timeout):
+            self.assertEqual(handles, [process.sentinel])
+            self.assertFalse(_dispatch._SPAWN_LOCK.locked())
+            return handles
+
+        with patch.object(_dispatch, "wait_for_sentinel", side_effect=ready):
+            _dispatch._close_worker(process)
+        process.join.assert_called_once()
+        process.close.assert_called_once()
+        process.terminate.assert_not_called()
 
     def test_spawn_environment_restores_parent(self):
         with patch.dict(os.environ, {"OPENBLAS_NUM_THREADS": "6", "MPLBACKEND": "test-parent"}):

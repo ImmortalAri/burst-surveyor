@@ -95,6 +95,9 @@ class BatchTests(unittest.TestCase):
             run = Path(tmp) / "penalized"
             result = batch.fit(source, run, penalized_refinement=True)
             self.assertTrue(read(run / "manifest.json")["method"]["policy"]["penalized_refinement"])
+            event, = result["events"]
+            primary = read(run / event["primary_receipt"])
+            self.assertTrue(primary["bounded_review"]["penalized_refinement"])
             self.assertEqual(batch.fit(source, run, resume=True, penalized_refinement=True), result)
             with self.assertRaisesRegex(ValueError, "original refinement policy"):
                 batch.fit(source, run, resume=True)
