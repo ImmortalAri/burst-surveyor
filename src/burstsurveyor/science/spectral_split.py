@@ -13,6 +13,7 @@ from scipy.ndimage import gaussian_filter1d
 
 from .engine import Limit, optimizer
 from .objective import score
+from .refinement import select
 from .amplitudes import amplitude_solve
 
 
@@ -133,20 +134,6 @@ def _family_row(components, dm, scatter, tau, name):
     return dict(name=name, n=len(components), scatter=bool(scatter), x=x.tolist())
 
 
-def _choose(incumbent, candidates):
-    safe = [incumbent] + [
-        r
-        for r in candidates
-        if r["gain"] >= incumbent["gain"] and r["rms_gain"] >= incumbent["rms_gain"]
-    ]
-    best = max(safe, key=lambda r: r["gain"])
-    ceiling = max(0.02, 0.001 * max(0.0, best["gain"]))
-    return min(
-        (r for r in safe if r["gain"] >= best["gain"] - ceiling),
-        key=lambda r: (5 * r["n"] + int(r["scatter"]), -r["gain"], r.get("name", "")),
-    )
-
-
 def _timed(review, category, action, trial, field):
     started = time.monotonic()
     try:
@@ -157,7 +144,7 @@ def _timed(review, category, action, trial, field):
         review["timing"][category] += elapsed
 
 
-def refine(d, rows, incumbent, residual, deadline):
+def refine(d, rows, incumbent, residual, deadline, *, units):
     """Return (protected selection, full review), appending completed candidates.
 
     ``deadline`` is absolute monotonic time. ``residual`` may be a cached exact
@@ -585,7 +572,7 @@ def refine(d, rows, incumbent, residual, deadline):
                 review["failures"].append(dict(name=grouped["name"], reason=repr(exc)))
             finally:
                 trial["elapsed_seconds"] += time.monotonic() - native_begin
-        selected = _choose(incumbent, candidates)
+        selected = select(candidates, incumbent, d.c, units)
         review["status"] = (
             "improved" if selected is not incumbent else "incumbent_retained"
         )
@@ -603,7 +590,7 @@ def refine(d, rows, incumbent, residual, deadline):
     ) as exc:
         review["status"] = "proposal_failed"
         review["failures"].append(repr(exc))
-        selected = _choose(incumbent, candidates)
+        selected = select(candidates, incumbent, d.c, units)
         review["candidates"] = candidates
         return (selected, review)
     finally:

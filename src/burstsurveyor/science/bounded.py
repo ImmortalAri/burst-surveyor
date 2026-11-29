@@ -3,7 +3,8 @@
 import time
 import numpy as np
 from .objective import score
-from .proposals import choose_single_ceiling, propose
+from .proposals import propose
+from .refinement import noise_units, select
 
 
 def central_candidate(d, row):
@@ -29,24 +30,16 @@ def central_candidate(d, row):
     return candidate
 
 
-def select(rows, incumbent):
-    candidates = [incumbent]
-    for row in rows:
-        # First-stage rows already carry the central native scores from this Data.
-        candidate = row
-        # Both common and alternate RMS scores protect the actual fast incumbent.
-        if (
-            candidate["gain"] >= incumbent["gain"]
-            and candidate["rms_gain"] >= incumbent["rms_gain"]
-        ):
-            candidates.append(candidate)
-    return choose_single_ceiling(candidates)
+def stage(row):
+    return {key: row[key] for key in ("name", "n", "scatter")}
 
 
 def refine(d, rows, incumbent, residual, *, source_sha256, residual_pair=None):
     started = time.monotonic()
-    selected = select(rows, incumbent)
     periodic = d.c.get("periodic")
+    units = None if periodic else noise_units(d)
+    selected = select(rows, incumbent, d.c, units)
+    stages = {"fast": stage(incumbent), "pool": stage(selected)}
     if periodic:
         proposal_deadline = time.monotonic() + 12.0
         spectral_seconds = 12.0
@@ -58,6 +51,8 @@ def refine(d, rows, incumbent, residual, *, source_sha256, residual_pair=None):
         spectral_seconds = float("inf")
     receipt = dict(
         mode="bounded",
+        stages=stages,
+        refinement_noise_units=units,
         hook_seconds=12.0 if periodic else None,
         work_limits=None if periodic else dict(d.c["bounded_refinement_work"]),
         status="pool_only",
@@ -80,14 +75,18 @@ def refine(d, rows, incumbent, residual, *, source_sha256, residual_pair=None):
         receipt["proposal"] = proposal
         challenger = proposal.get("challenger")
         if challenger:
-            # Preserve first-stage candidates even when central validation fails.
-            try:
-                checked = central_candidate(d, challenger)
-                selected = select([checked], selected)
-                rows.append(checked)
+            candidates = [challenger] if periodic else proposal["candidates"]
+            checked = []
+            for candidate in candidates:
+                try:
+                    checked.append(central_candidate(d, candidate))
+                except (ValueError, TypeError, KeyError, np.linalg.LinAlgError) as exc:
+                    receipt.update(status="proposal_rejected", error=str(exc))
+            if checked:
+                selected = select(checked, selected, d.c, units)
+                rows.extend(checked)
                 receipt["status"] = "proposal_checked"
-            except (ValueError, TypeError, KeyError, np.linalg.LinAlgError) as exc:
-                receipt.update(status="proposal_rejected", error=str(exc))
+    stages["proposal"] = stage(selected)
     from .spectral_split import refine as spectral_refine
 
     spectral_start = time.monotonic()
@@ -98,8 +97,8 @@ def refine(d, rows, incumbent, residual, *, source_sha256, residual_pair=None):
     d.native_work = 0
     d.evaluations = 0
     try:
-        spectral_selected, spectral_review = spectral_refine(
-            d, rows, selected, residual, time.monotonic() + spectral_seconds
+        selected, spectral_review = spectral_refine(
+            d, rows, selected, residual, time.monotonic() + spectral_seconds, units=units
         )
         spectral_review["work"] = dict(d.e.budget)
     finally:
@@ -108,9 +107,7 @@ def refine(d, rows, incumbent, residual, *, source_sha256, residual_pair=None):
         d.e.budget = original_budget
         d.native_work = original_native + d.native_work
         d.evaluations = original_evaluations + d.evaluations
-    # Central validation scores returned candidates against this exact d again only
-    # if the hook has not already bound its score to the same native objective.
-    selected = select([spectral_selected], selected)
+    stages["spectral"] = stage(selected)
     receipt["spectral_review"] = spectral_review
     receipt["spectral_seconds"] = time.monotonic() - spectral_start
     receipt["elapsed_seconds"] = time.monotonic() - started

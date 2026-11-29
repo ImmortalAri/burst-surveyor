@@ -1,6 +1,6 @@
 # How burst surveyor fits a burst
 
-This walkthrough follows one dedispersed observation through `burstsurveyor fit` in the default `bounded` mode. Burst surveyor chooses the candidate models, fits their parameters and compares their predictions. By default it evaluates the selected pulse model on the original grid for export. Folded pulsar profiles and the experimental spectral modes have different search rules. [Selection modes](selection.md)
+This walkthrough follows one dedispersed observation through `burstsurveyor fit` in the default `bounded` mode. burst surveyor chooses the candidate models, fits their parameters and compares their predictions. By default it evaluates the selected pulse model on the original grid for export. Folded pulsar profiles and the experimental spectral modes have different search rules. [Selection modes](selection.md)
 
 ## From intensity to starting guesses
 
@@ -24,7 +24,11 @@ For $N$ components and scattering flag $s$ (0 or 1), the initial ranking score i
 
 A residual can suggest a model the initial search missed. The code subtracts the current prediction and sums residual intensity in rectangular time–frequency windows of several sizes. In the first stage, a positive residual-window score of at least 6 can seed one more component if the current count is below four. The components are refitted together. A refinement on the original grid then tests the preferred candidate.
 
-Bounded refinement can also propose changes to a single-component fit or a fit with a strong residual, and test frequency-dependent structure that could justify splitting a component. A replacement must preserve or improve gain under both the primary and alternate RMS weights. Among eligible candidates, the simplest within $\max(0.02,0.001\max(0,G_{\rm best}))$ of the best gain is preferred. The search ends after its scheduled trials, subject to fixed work budgets and a ceiling of seven components. The final residual scan records remaining structure. A selected fit can still have a visible residual. [Refinement](../src/burstsurveyor/science/bounded.py), [spectral splits](../src/burstsurveyor/science/spectral_split.py) and [search budgets](../src/burstsurveyor/science/config.json)
+Bounded refinement revisits the initial trials, tests residual additions or replacements, then checks for structure across frequency bands. Each stage compares its candidates with the current fit on the original pixels. Gain must hold or improve under both the off-burst variance weights and the alternate channel RMS weights.
+
+Adding $\Delta k=5\Delta N+\Delta s$ parameters requires a gain increase greater than $\max(h\Delta k,0.0005\max(0,G))$ under each weighting, with $G$ the current gain for that weighting. The primary noise scale $h$ starts at the median off-burst variance of the normalized frequency-group profiles, with a minimum of one. It is multiplied by $(1+\rho)/(1-\rho)$ for each positive lag-one correlation estimate in time and across adjacent frequency groups. The alternate scale multiplies this result by the mean ratio of primary to RMS variance over usable channels. These factors approximate the extra variance from correlations.
+
+The threshold doubles if an added arrival is closer to another at 600 MHz than half their widths added in quadrature or one quarter of the candidate scattering time. To identify added arrivals, the code pairs old and new times to minimize their total absolute separation. Among eligible candidates it maximizes primary $G-h(5N+s)$, breaking ties by parameter count. Each search stage records its choice. The search ends after the scheduled trials or work budget, with a ceiling of seven components. A final residual scan records remaining structure. [Refinement rule](../src/burstsurveyor/science/refinement.py), [spectral trials](../src/burstsurveyor/science/spectral_split.py) and [search budgets](../src/burstsurveyor/science/config.json)
 
 ## Worked example with two pulses
 
@@ -47,7 +51,7 @@ Run the [quickstart](../README.md#fit-an-observation) to generate the observatio
 
 The first three rows are competing explanations. Two Gaussians recover substantially more intensity than the single scattered pulse, and adding scattering to the two gives no improvement. The largest positive and negative residual-window scores after the initial selection have magnitudes 3.70 and 5.21. Both are below 6. The fourth row refines the two Gaussians on the original grid. The spectral check finds no evidence for a split. Both pulses in this example were found before the first fit. [Compare the observation, models and residuals](https://immortalari.github.io/burst-surveyor/two-pulse.html)
 
-For export, Surveyor holds the chosen pulse shapes fixed and tests one nonnegative amplitude adjustment. It adopts the adjustment only if both noise-weighted gains improve by more than the larger of one gain unit and 0.1% of the corresponding starting gain, and the recomputed scores pass the export checks. The default exporter integrates each component over the observed bins. The optional FitBurst exporter evaluates the same geometry with FitBurst.
+For export, burst surveyor holds the chosen pulse shapes fixed and tests one nonnegative amplitude adjustment. It adopts the adjustment only if both noise-weighted gains improve by more than the larger of one gain unit and 0.1% of the corresponding starting gain, and the recomputed scores pass the export checks. The default exporter integrates each component over the observed bins. The optional FitBurst exporter evaluates the same geometry with FitBurst.
 
 ## Inspect the decision for your own run
 
