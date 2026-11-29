@@ -3,22 +3,13 @@
 import numpy as np
 from scipy.ndimage import binary_dilation, gaussian_filter1d
 
+from .channel_mask import screen_mask_neighbors, valid_channels
 from .engine import Data, Event, InputError
 from .model import pulse
 
 
 def _noise_estimate(raw, channels=None, *, periodic=False):
-    if np.issubdtype(raw.dtype, np.integer):
-        # Integer peak-to-peak subtraction may overflow in the input dtype.
-        good = np.any(raw != raw[:, :1], axis=1) & (
-            np.sum(raw, axis=1, dtype=float) != 0
-        )
-    else:
-        good = (
-            np.isfinite(raw).all(axis=1)
-            & (np.ptp(raw, axis=1) > 0)
-            & (np.sum(raw, axis=1) != 0)
-        )
+    good = valid_channels(raw, periodic=periodic)
     if channels is not None:
         mask = np.zeros(len(raw), bool)
         mask[channels] = True
@@ -59,10 +50,8 @@ def _noise_estimate(raw, channels=None, *, periodic=False):
 
 
 def reporting_noise(raw, channels=None, *, return_audit=False, periodic=False):
-    from .channel_mask import screen_mask_neighbors
-
     initial = _noise_estimate(raw, periodic=periodic)
-    extra, audit = screen_mask_neighbors(raw, initial[3], uncertain=initial[4])
+    extra, audit = screen_mask_neighbors(raw, initial[3], uncertain=initial[4], periodic=periodic)
     ids = np.setdiff1d(initial[0], extra, assume_unique=True)
     if channels is not None:
         ids = np.intersect1d(ids, channels)

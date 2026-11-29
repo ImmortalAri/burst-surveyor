@@ -29,6 +29,29 @@ class PulsarTests(unittest.TestCase):
     def setUp(self):self.threads=threadpool_limits(1)
     def tearDown(self):self.threads.restore_original_limits()
 
+    def test_folded_zero_mean_profiles_keep_varying_channels(self):
+        from burstsurveyor.science.engine import InputError
+        from burstsurveyor.science.objective import reporting_noise
+
+        rng = np.random.default_rng(80172)
+        phase = np.arange(128)
+        noise = rng.integers(-4, 5, size=(32, len(phase)))
+        profile = np.rint(30 * np.exp(-0.5 * ((phase - 64) / 2.0)**2))
+        samples = (noise + profile).astype(np.int32)
+        # Subtract the exact phase mean while retaining integer-valued samples.
+        centered = samples * len(phase) - samples.sum(axis=1, keepdims=True)
+        centered[:2] = 0
+        for dtype in (np.int32, np.float32):
+            with self.subTest(dtype=dtype):
+                raw = centered.astype(dtype)
+                if np.issubdtype(dtype, np.floating):
+                    raw[1, 0] = np.nan
+                ids, _, _, _, _, audit = reporting_noise(raw, periodic=True, return_audit=True)
+                np.testing.assert_array_equal(ids, np.arange(2, len(raw)))
+                self.assertEqual(audit["original_usable_channels"], len(ids))
+                with self.assertRaisesRegex(InputError, "six usable channels"):
+                    reporting_noise(raw)
+
     def test_fixed_tau_is_held_while_nuisance_parameters_move(self):
         d,x=fixture([(65.,2.,150.)],True)
         seed=x.copy();seed[1]+=2;seed[2]=np.log(4.)

@@ -1,6 +1,7 @@
 """Exercise the installed CLI, synthetic example and output schemas."""
 
 import hashlib
+from importlib.util import find_spec
 import json
 import os
 from pathlib import Path
@@ -55,6 +56,35 @@ class PublicContractTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "requires bounded mode"):
                         _run(args)
                     self.assertFalse(output.exists())
+
+    @unittest.skipUnless(find_spec("fitburst"), "folded profiles use the optional FitBurst exporter")
+    def test_prepare_folded_profile_uses_pulsar_selection_on_fit_and_resume(self):
+        import numpy as np
+
+        from burstsurveyor.cli import _parser, _run
+        from burstsurveyor import verify
+        from test_circular import fixture
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "folded.npz"
+            workspace = Path(tmp) / "review"
+            event, _ = fixture()
+            np.savez(source, data_full=event.raw, metadata=json.dumps(event.grid))
+            args = ["prepare", str(source), str(workspace), "--mode", "pulsar", "--workers", "1"]
+            _run(_parser().parse_args(args))
+            fit = workspace / "fit"
+            result = verify(fit)
+            self.assertEqual(result["exported"], 1)
+            self.assertEqual(result["exporter"], "fitburst")
+            self.assertFalse(json.loads((workspace / "session.json").read_text())["penalized_refinement"])
+            record = json.loads((fit / result["events"][0]["primary_receipt"]).read_text())
+            self.assertEqual(record["mode"], "pulsar")
+            self.assertIs(record["bounded_review"]["penalized_refinement"], False)
+            self.assertIsNone(record["bounded_review"]["refinement_noise_units"])
+            self.assertEqual(record["pulsar_review"]["selected_n"], result["events"][0]["components"])
+
+            _run(_parser().parse_args([*args, "--resume", "--unpenalized-refinement"]))
+            self.assertEqual(verify(fit), result)
 
     def test_machine_schemas(self):
         for kind in ("proposal", "results"):

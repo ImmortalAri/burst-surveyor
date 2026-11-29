@@ -16,9 +16,11 @@ For the equations, thresholds and a worked two-pulse fit, see the [methods walkt
 
 Use `--mode pulsar` for one complete folded rotation. Acquisition metadata must contain a positive `period_s` matching `data_full.shape[1] * res_time` within relative tolerance 1e-9. Cropped pulses and multiple rotations are not supported by this mode.
 
+Varying channels remain usable after subtracting the mean of each folded profile. A feature crossing phase zero continues at the other end of the same rotation.
+
 The model sums bin-integrated Gaussian or scattered profiles across rotations, including tails from earlier pulses. Discovery, residual windows, peak checks and component merging use circular coordinates. An internal phase origin makes initialization and noise screening consistent under integer rotations without cropping or interpolation. Exported pixels, arrival times and trial records return to the original phase. Native export independently checks the reconstruction using translated upstream FitBurst profiles.
 
-The search compares zero and nonzero scattering at proposed component counts, starting with the current model's count. Merging nearby terms is allowed only when the reconstruction and peak-coverage checks pass. Scattering is never forced to be positive.
+The calibrated extra-component penalty applies only to bounded FRB fits. Pulsar mode uses its circular search and compares zero and nonzero scattering at proposed component counts, starting with the current model's count. Merging nearby terms is allowed only when the reconstruction and peak-coverage checks pass. Scattering is never forced to be positive.
 
 A coarse nuisance-parameter profile reports scattering as conditionally constrained, a conditional upper limit, or ambiguous. It uses a fixed component count and estimated noise; its nominal intervals are not calibrated physical confidence intervals. Incomplete searches remain ambiguous. A zero-scattering selection does not establish physical absence.
 

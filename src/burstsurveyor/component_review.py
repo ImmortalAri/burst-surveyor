@@ -5,11 +5,12 @@ import numpy as np
 from .science.model import DISPERSION_SECONDS_MHZ2
 
 
-def component_review(parameters, frequency, time_s):
+def component_review(parameters, frequency, time_s, *, periodic=False):
     """Inspect official FitBurst parameters on the actual usable native grid.
 
     Arrival parameters are Gaussian centers, before scattering, in seconds.
     Frequency is in MHz; dm is the residual DM of the dedispersed export.
+    A complete folded rotation includes emission across the phase boundary.
     """
     freq, time = np.asarray(frequency, dtype=float), np.asarray(time_s, dtype=float)
     if (freq.ndim != 1 or not len(freq) or not np.all(np.isfinite(freq) & (freq > 0))
@@ -44,15 +45,15 @@ def component_review(parameters, frequency, time_s):
         )
         if not np.isfinite(centers).all():
             raise ValueError("Nonfinite dispersed component arrival")
-        outside = bool(np.all(centers < first) or np.all(centers > last))
+        outside = not periodic and bool(np.all(centers < first) or np.all(centers > last))
         broad_edge = outside and sigma[j] >= duration / 4
         geometry = ["broad_edge_component"] if broad_edge else []
         if sigma[j] < dt:
             geometry.append("sub_bin_width")
         if sigma[j] >= duration / 4:
             geometry.append("broad_component")
-        if (centers.min() - 2*sigma[j] < first
-                or centers.max() + 2*sigma[j] + 3*tau[j] > last):
+        if not periodic and (centers.min() - 2*sigma[j] < first
+                             or centers.max() + 2*sigma[j] + 3*tau[j] > last):
             geometry.append("crop_sensitive_component")
         rows.append(dict(
             component=j + 1, reference_mhz=float(ref[j]),
@@ -71,5 +72,6 @@ def component_review(parameters, frequency, time_s):
         component_count=n, record_edges_ms=[1000*first, 1000*last], components=rows,
         flags=["broad_edge_component"] if flagged else [], review_components=flagged,
         action="review crop, off-burst structure and a simpler fit" if flagged else "none",
-        note="Model components are not counted profile peaks. Flags request review; they do not reject broad or truncated astrophysical emission.",
+        note=("Arrival ranges are unwrapped relative to the reference phase. The full rotation includes emission across phase zero."
+              if periodic else "Model components are not counted profile peaks. Flags request review; they do not reject broad or truncated astrophysical emission."),
     )

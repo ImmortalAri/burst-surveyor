@@ -97,7 +97,10 @@ class CircularTests(unittest.TestCase):
             for shift in (0,1,31,64,127):
                 path=root/f'input-{shift}.npz'
                 np.savez(path,data_full=np.roll(e.raw,shift,axis=1),metadata=json.dumps(e.grid))
-                primary=fit_event(path,root,mode='pulsar')
+                options = {"penalized_refinement": False} if shift == 31 else {}
+                primary=fit_event(path,root,mode='pulsar',**options)
+                self.assertIs(primary['bounded_review']['penalized_refinement'], False)
+                self.assertIsNone(primary['bounded_review']['refinement_noise_units'])
                 self.assertIsNotNone(primary['selected'])
                 output=root/f'prediction-{shift}.npz'
                 native=export_event(path,primary,output,root)

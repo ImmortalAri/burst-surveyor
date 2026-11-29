@@ -23,6 +23,17 @@ class ComponentReviewTests(unittest.TestCase):
         self.assertGreater(report["components"][0]["sigma_fraction_of_record"], 0.5)
         self.assertNotIn("reject", report["action"])
 
+    def test_complete_rotation_has_no_crop_edge(self):
+        for arrival in (-.01, 0., .025, .0499, .06):
+            with self.subTest(arrival=arrival):
+                p = self.params(arrival=arrival, sigma=.02, dm=0.)
+                report = component_review(p, self.frequency, self.time, periodic=True)
+                term = report["components"][0]
+                self.assertEqual(term["flags"], ["broad_component"])
+                self.assertFalse(term["all_gaussian_centers_outside_record"])
+                self.assertEqual(report["review_components"], [])
+                self.assertEqual(report["flags"], [])
+
     def test_broad_centered_pulse_is_not_automatically_flagged(self):
         report = component_review(self.params(arrival=0.025), self.frequency, self.time)
         self.assertEqual(report["flags"], [])

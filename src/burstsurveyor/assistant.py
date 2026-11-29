@@ -126,7 +126,7 @@ def _packet(ws, event, source, folder, flags, attempt=None, *, retry=False):
                             diagnostics["scattering_assessment"] = native["scattering_assessment"]
                     components = component_review(
                         selected["parameters"], data.e.frequency[data.indices],
-                        data.t * data.e.coords.dt,
+                        data.t * data.e.coords.dt, periodic=data.c["periodic"],
                     ) if selected["parameters"] else {"components": [], "flags": []}
                     diagnostics["component_review"] = components
                     diagnostics["flags"].extend(components["flags"])

@@ -352,7 +352,10 @@ def _audit_packet(run, event, source, path, out, flags, *, retry=False):
                 diag = diagnostic_data(event, data, grid, signal)
                 if native.get("scattering_assessment"):
                     diag["scattering_assessment"] = native["scattering_assessment"]
-                diag["component_review"] = component_review(selected["parameters"], data.e.frequency[data.indices], data.t * data.e.coords.dt) if selected["parameters"] else dict(components=[], flags=[])
+                diag["component_review"] = component_review(
+                    selected["parameters"], data.e.frequency[data.indices],
+                    data.t * data.e.coords.dt, periodic=data.c["periodic"],
+                ) if selected["parameters"] else dict(components=[], flags=[])
                 diag["flags"].extend(diag["component_review"]["flags"])
                 plot_verified_event(run, event, source, stage / "figure.png", review_data=(data, grid, signal))
                 record.update(diagnostics=diag, figure=(path / "figure.png").relative_to(out).as_posix(),
