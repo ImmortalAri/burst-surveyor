@@ -1,10 +1,10 @@
 """Automated fitting of radio-burst dynamic spectra."""
 
-__version__ = "0.5.0.dev0"
+__version__ = "0.5.0.dev1"
 
 
 def fit(inputs, output, *, workers="auto", resume=False, mode="bounded", exporter=None,
-        penalized_refinement=False):
+        penalized_refinement=None):
     """Fit one NPZ or a directory and return the verified batch summary."""
     from .batch import fit as batch_fit
 

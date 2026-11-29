@@ -51,6 +51,8 @@ class RoutedRescueCliTests(unittest.TestCase):
             seal = (baseline / "seal.json").read_bytes()
 
             cli("route-rescue", baseline, source, alternate)
+            method = json.loads((alternate / "method.json").read_bytes())["method"]
+            self.assertEqual(method["policy"]["refinement_mode"], "penalized")
             report = json.loads((alternate / "result.json").read_bytes())
             self.assertEqual(report["route"], "joint")
             self.assertEqual(report["disposition"], "candidate")
@@ -78,10 +80,12 @@ class RoutedRescueCliTests(unittest.TestCase):
             shutil.copyfile(fixture, source)
             baseline = root / "bounded"
             alternate = root / "routed"
-            cli("fit", source, baseline, "--workers", 1)
+            cli("fit", source, baseline, "--workers", 1, "--unpenalized-refinement")
             seal = (baseline / "seal.json").read_bytes()
 
             cli("route-rescue", baseline, source, alternate)
+            method = json.loads((alternate / "method.json").read_bytes())["method"]
+            self.assertEqual(method["policy"]["refinement_mode"], "unpenalized")
             result_path = alternate / "result.json"
             result = json.loads(result_path.read_bytes())
             self.assertEqual(result["disposition"], "retained")

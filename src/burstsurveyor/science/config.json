@@ -57,8 +57,8 @@
   "selection_fraction": 0.015,
   "selection_floor": 4.0,
   "selection_penalty": 4.0,
-  "refinement_penalty": 1.0,
-  "refinement_fraction": 0.0005,
+  "refinement_penalty": 1.5,
+  "refinement_fraction": 0.001,
   "refinement_overlap_width": 0.5,
   "refinement_overlap_tail": 0.25,
   "refinement_overlap_multiplier": 2.0

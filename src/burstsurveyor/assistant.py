@@ -13,7 +13,7 @@ from ._dispatch import worker_setting
 from ._storage import read, run_lock, sha256, write
 from ._upstream import resolve_exporter
 from .batch import _run_exporter, fit, verify
-from .science.refinement import validate_refinement
+from .science.refinement import resolve_refinement
 from .diagnostics import diagnostic_data
 from .component_review import component_review
 from .review import find_event, load_for_review, plot_verified_event, queue
@@ -280,10 +280,11 @@ def _review_queue(ws, summary):
 
 
 def prepare(inputs, workspace, *, workers="auto", resume=False, auto_rescue=True, mode="bounded",
-            exporter=None, penalized_refinement=False):
+            exporter=None, penalized_refinement=None):
     """Produce the sealed fit and evidence packets for assistant inspection."""
     inputs, ws = Path(inputs).resolve(), Path(workspace).resolve()
-    validate_refinement(mode, penalized_refinement)
+    if not resume or penalized_refinement is not None:
+        penalized_refinement = resolve_refinement(mode, penalized_refinement)
     workers = worker_setting(workers)
     if not resume:
         exporter = resolve_exporter(mode, exporter)
@@ -293,6 +294,8 @@ def prepare(inputs, workspace, *, workers="auto", resume=False, auto_rescue=True
     with run_lock(ws):
         if resume:
             existing = {"penalized_refinement": False, **read(ws / "session.json")}
+            if penalized_refinement is None:
+                penalized_refinement = existing["penalized_refinement"]
             _check(existing["penalized_refinement"] == penalized_refinement,
                    "Resume with the original penalized refinement setting")
             if workers == "auto":

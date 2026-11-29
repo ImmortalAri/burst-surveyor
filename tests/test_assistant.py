@@ -98,7 +98,8 @@ class AssistantTests(unittest.TestCase):
         self.assertTrue(manifest["method"]["policy"]["penalized_refinement"])
         assistant.prepare(source, workspace, resume=True, **options)
         with self.assertRaisesRegex(ValueError, "refinement"):
-            assistant.prepare(source, workspace, workers=1, resume=True, auto_rescue=False)
+            assistant.prepare(source, workspace, workers=1, resume=True, auto_rescue=False,
+                              penalized_refinement=False)
 
     def test_guarded_challenger_and_final_review(self):
         d, items = self.clone()

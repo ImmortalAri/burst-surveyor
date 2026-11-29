@@ -62,10 +62,13 @@ def _parser():
     prepare.add_argument("--mode", choices=("bounded", "combined", "scintillation", "pulsar"), default="bounded",
                          help="bounded is the default; pulsar fits one complete folded rotation")
     for command in (fit, prepare):
-        command.add_argument(
-            "--penalized-refinement", action="store_true",
-            help="require a noise-scaled gain for added parameters in bounded fits",
+        refinement = command.add_mutually_exclusive_group()
+        refinement.add_argument(
+            "--unpenalized-refinement", dest="penalized_refinement", action="store_false",
+            help="use the earlier near-tie rule for bounded burst fits",
         )
+        refinement.add_argument("--penalized-refinement", action="store_true", help=argparse.SUPPRESS)
+        command.set_defaults(penalized_refinement=None)
         command.add_argument("--workers", type=_workers, default="auto", metavar="auto|N",
                              help="worker limit (default: auto)")
         command.add_argument(

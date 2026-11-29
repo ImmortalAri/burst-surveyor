@@ -59,10 +59,12 @@ def _method_for_run(manifest):
     return _method(policy["mode"], _run_exporter(manifest), policy.get("penalized_refinement", False))
 
 
-def _method(mode="bounded", exporter=None, penalized_refinement=False):
+def _method(mode="bounded", exporter=None, penalized_refinement=None):
+    from .science.refinement import resolve_refinement
     from ._upstream import verified_sources
 
     exporter = resolve_exporter(mode, exporter)
+    penalized_refinement = resolve_refinement(mode, penalized_refinement)
     packages = ["numpy", "scipy", "psutil", "threadpoolctl"]
     upstream = {}
     if exporter == "fitburst":
@@ -97,6 +99,8 @@ def _method(mode="bounded", exporter=None, penalized_refinement=False):
             "mode": mode,
             "exporter": exporter,
             "penalized_refinement": penalized_refinement,
+            **({"refinement_mode": "penalized" if penalized_refinement else "unpenalized"}
+               if mode == "bounded" else {}),
             "reserve_mib": RESERVE_MIB,
             "reserve_fraction": RESERVE_FRACTION,
             "threads_per_worker": 1,
@@ -503,9 +507,11 @@ def _summary(directory, manifest):
                 else None,
             }
         )
+    policy = manifest["method"]["policy"]
     return {
         "schema_version": SCHEMA,
         "inputs": len(events),
+        **({"refinement_mode": policy["refinement_mode"]} if "refinement_mode" in policy else {}),
         "exported": counts.get("provisional", 0),
         **({"exporter": _run_exporter(manifest)} if "exporter" in manifest["method"]["policy"] else {}),
         "statuses": counts,
@@ -514,15 +520,16 @@ def _summary(directory, manifest):
 
 
 def fit(inputs, output, *, workers="auto", resume=False, defer_memory=False, mode="bounded",
-        exporter=None, penalized_refinement=False):
+        exporter=None, penalized_refinement=None):
     """Fit one NPZ or an NPZ directory; return the sealed, JSON-serializable result summary.
 
     Completed event receipts survive interruption. Resume using the same input roster,
     method, dependency versions and worker policy. Each event uses the validated bounded fit.
     """
-    from .science.refinement import validate_refinement
+    from .science.refinement import resolve_refinement
 
-    validate_refinement(mode, penalized_refinement)
+    if not resume or penalized_refinement is not None:
+        penalized_refinement = resolve_refinement(mode, penalized_refinement)
     workers = worker_setting(workers)
     if type(defer_memory) is not bool:
         raise ValueError("defer_memory must be a boolean")
@@ -561,8 +568,9 @@ def fit(inputs, output, *, workers="auto", resume=False, defer_memory=False, mod
                 "Resume with the original memory policy",
             )
             _require(manifest['method']['policy']['mode'] == mode, 'Resume with the original fitting mode')
+            saved_refinement = manifest["method"]["policy"].get("penalized_refinement", False)
             _require(
-                manifest["method"]["policy"].get("penalized_refinement", False) == penalized_refinement,
+                penalized_refinement is None or saved_refinement == penalized_refinement,
                 "Resume with the original refinement policy",
             )
             saved_exporter = _run_exporter(manifest)

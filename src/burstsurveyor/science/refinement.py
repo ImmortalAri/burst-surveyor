@@ -1,29 +1,53 @@
 """Compare bounded FRB candidates on their common native pixels."""
 
+from itertools import groupby
+
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from .proposals import choose_single_ceiling
+from .proposals import choose_single_ceiling, parameter_key, simplicity_tolerance
 
 
-def validate_refinement(mode, penalized_refinement):
+def resolve_refinement(mode, penalized_refinement):
+    if penalized_refinement is None:
+        return mode == "bounded"
     if not isinstance(penalized_refinement, bool):
         raise ValueError("penalized_refinement must be a boolean")
     if penalized_refinement and mode != "bounded":
         raise ValueError("Penalized refinement requires bounded mode")
+    return penalized_refinement
 
 
 def noise_units(data):
     """Estimate the gain from fitting one noise degree of freedom under each weighting."""
-    grouped_variance = np.var(data.y[:, data.noise_time], axis=1, ddof=1)
-    # Account for excess variance within a group, then correlation between
-    # neighbouring time bins and frequency groups. The AR(1) factors are estimates.
-    primary = max(1.0, float(np.median(grouped_variance)))
+    off = data.y[:, data.noise_time]
+    primary = 1.0
+    if off.shape[1] >= 2:
+        grouped_variance = np.var(off, axis=1, ddof=1, dtype=float)
+        finite = grouped_variance[np.isfinite(grouped_variance)]
+        if finite.size:
+            primary = max(1.0, float(np.median(finite)))
+
+    # The time correlation uses adjacent off-burst bins on the original grid.
+    # An AR(1) factor approximates each time and frequency correlation.
     for rho in (data.rho, data.rho_freq):
+        rho = float(np.clip(rho, 0.0, 0.8)) if np.isfinite(rho) else 0.0
         primary *= (1 + rho) / (1 - rho)
-    channels = data.indices
-    rms_ratio = float(np.mean(data.var[channels] / data.rms_var[channels]))
-    return primary, primary * rms_ratio
+    variance = data.var[data.indices]
+    alternate = data.rms_var[data.indices]
+    valid = np.isfinite(variance) & (variance > 0) & np.isfinite(alternate) & (alternate > 0)
+    with np.errstate(over="ignore", under="ignore"):
+        ratios = variance[valid] / alternate[valid]
+    ratios = ratios[np.isfinite(ratios) & (ratios > 0)]
+    ratio = float(np.mean(ratios)) if ratios.size else 1.0
+    return primary, primary * ratio
+
+
+def minimum_weight_arrival_pairing(left, right):
+    """Match the shorter arrival list to the longer, minimizing total time offset."""
+    offsets = np.abs(np.asarray(left, dtype=float)[:, None] - np.asarray(right, dtype=float))
+    left_indices, right_indices = linear_sum_assignment(offsets)
+    return [(int(i), int(j), float(offsets[i, j])) for i, j in zip(left_indices, right_indices)]
 
 
 def added_overlap(candidate, incumbent, config):
@@ -33,7 +57,7 @@ def added_overlap(candidate, incumbent, config):
     components = np.asarray(candidate["x"][:5 * candidate["n"]], dtype=float).reshape(-1, 5)
     times = components[:, 1]
     old_times = np.asarray(incumbent["x"][1:5 * incumbent["n"]:5])
-    _, matched = linear_sum_assignment(abs(old_times[:, None] - times))
+    matched = [j for _, j, _ in minimum_weight_arrival_pairing(old_times, times)]
     separation = abs(times[:, None] - times)
     widths = np.exp(components[:, 2])
     threshold = config["refinement_overlap_width"] * np.hypot(widths[:, None], widths)
@@ -45,28 +69,41 @@ def added_overlap(candidate, incumbent, config):
     return bool(np.any(separation[added] < threshold[added]))
 
 
+def _parameters(row):
+    return 5 * row["n"] + int(row["scatter"])
+
+
+def _passes(row, base, config, units):
+    delta_k = _parameters(row) - _parameters(base)
+    multiplier = 1.0
+    if delta_k > 0 and added_overlap(row, base, config):
+        multiplier = config["refinement_overlap_multiplier"]
+    for key, unit in zip(("gain", "rms_gain"), units):
+        gain = row[key]
+        change = gain - base[key]
+        if not np.isfinite(change) or change < 0:
+            return False
+        if delta_k == 0 and change <= simplicity_tolerance(gain):
+            return False
+        if delta_k > 0:
+            hurdle = multiplier * max(config["refinement_penalty"] * unit * delta_k,
+                                      config["refinement_fraction"] * max(0.0, base[key]))
+            if change <= hurdle:
+                return False
+    return True
+
+
 def select(rows, incumbent, config, units):
-    eligible = [incumbent]
-    base_k = 5 * incumbent["n"] + int(incumbent["scatter"])
-    for row in rows:
-        changes = [row[key] - incumbent[key] for key in ("gain", "rms_gain")]
-        if min(changes) < 0:
-            continue
-        delta_k = 5 * row["n"] + int(row["scatter"]) - base_k
-        if units is not None and delta_k > 0:
-            multiplier = config["refinement_overlap_multiplier"] if added_overlap(row, incumbent, config) else 1
-            hurdles = [multiplier * max(config["refinement_penalty"] * unit * delta_k,
-                                        config["refinement_fraction"] * max(0.0, incumbent[key]))
-                       for key, unit in zip(("gain", "rms_gain"), units)]
-            if any(change <= hurdle for change, hurdle in zip(changes, hurdles)):
-                continue
-        eligible.append(row)
+    if units is None:
+        eligible = [r for r in rows if r["gain"] >= incumbent["gain"]
+                    and r["rms_gain"] >= incumbent["rms_gain"]]
+        return choose_single_ceiling([incumbent, *eligible])
 
-    if units is None:  # Default for bounded fits and folded profiles.
-        return choose_single_ceiling(eligible)
-
-    def rank(row):
-        k = 5 * row["n"] + int(row["scatter"])
-        return (row["gain"] - config["refinement_penalty"] * units[0] * k, -k)
-
-    return max(eligible, key=rank)
+    selected = incumbent
+    for _, group in groupby(sorted(rows, key=_parameters), key=_parameters):
+        eligible = (r for r in group if _passes(r, selected, config, units))
+        # Each model at this complexity is compared with the same selected fit.
+        # Prefer the best primary gain, then alternate gain, name and parameters.
+        selected = min(eligible, default=selected,
+                       key=lambda r: (-r["gain"], -r["rms_gain"], r.get("name", ""), parameter_key(r)))
+    return selected

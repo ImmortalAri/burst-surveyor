@@ -18,13 +18,17 @@ def parameter_key(row):
     )
 
 
+def simplicity_tolerance(gain, fraction=0.001, floor=0.02):
+    return max(floor, fraction * max(0.0, gain))
+
+
 def choose_single_ceiling(rows, fraction=0.001, floor=0.02):
     """Prefer the simplest candidate within the stated native-gain tolerance."""
     finite = [r for r in rows if np.isfinite(r["gain"])]
     if not finite:
         raise ValueError("No finite candidate")
     best = max(finite, key=lambda r: r["gain"])
-    allowance = max(floor, fraction * max(0.0, best["gain"]))
+    allowance = simplicity_tolerance(best["gain"], fraction, floor)
     return min(
         (r for r in finite if r["gain"] >= best["gain"] - allowance),
         key=lambda r: (5 * r["n"] + int(r["scatter"]), -r["gain"], r.get("name", "")),
