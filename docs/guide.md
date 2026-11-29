@@ -9,16 +9,16 @@ python -m pip install burst-surveyor
 python -m burstsurveyor doctor
 ```
 
-The [GitHub releases](https://github.com/ImmortalAri/burst-surveyor/releases) include tested dependency constraints and the optional FitBurst wheel. For the current release, install the default package with these constraints.
+The [GitHub releases](https://github.com/immortalari/burst-surveyor/releases) include tested dependency constraints and the optional FitBurst wheel. For the current release, install the default package with these constraints.
 
 ```sh
-python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/latest/download/constraints.txt burst-surveyor
+python -m pip install -c https://github.com/immortalari/burst-surveyor/releases/latest/download/constraints.txt burst-surveyor
 ```
 
 Folded pulsars, experimental spectral modes and reference exports require FitBurst. Install the optional dependencies with the FitBurst wheel from the same release.
 
 ```sh
-python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/latest/download/constraints.txt "burst-surveyor[fitburst]" https://github.com/ImmortalAri/burst-surveyor/releases/latest/download/fitburst-0.1.0-py3-none-any.whl
+python -m pip install -c https://github.com/immortalari/burst-surveyor/releases/latest/download/constraints.txt "burst-surveyor[fitburst]" https://github.com/immortalari/burst-surveyor/releases/latest/download/fitburst-0.1.0-py3-none-any.whl
 python -m burstsurveyor doctor --exporter fitburst
 ```
 

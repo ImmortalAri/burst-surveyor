@@ -3,12 +3,11 @@ message: "Cite burst surveyor and FitBurst."
 title: "burst surveyor"
 repository-code: "https://github.com/immortalari/burst-surveyor"
 type: software
-version: "0.5.0"
-date-released: 2026-11-29
+version: "0.5.1.dev0"
 authors:
   - family-names: "Polterovich"
     given-names: "Ari"
-    alias: "ImmortalAri"
+    alias: "immortalari"
 license: MIT
 keywords:
   - fast radio bursts

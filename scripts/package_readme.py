@@ -6,7 +6,7 @@ import tomllib
 from pathlib import Path
 from urllib.parse import urlsplit
 
-REPOSITORY = "ImmortalAri/burst-surveyor"
+REPOSITORY = "immortalari/burst-surveyor"
 
 
 def prepare(source, ref):
