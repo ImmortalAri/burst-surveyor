@@ -35,27 +35,33 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
+        python: ['3.12', '3.13', '3.14', '3.15']
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.15'
+          python-version: ${{ matrix.python }}
           check-latest: true
       - uses: actions/download-artifact@v4
         with:
           name: burst-surveyor-wheel
           path: dist
       - name: Test default installation without FitBurst
+        env:
+          EXPECTED_PYTHON: ${{ matrix.python }}
         run: |
-          python -c 'import sys, sysconfig; assert sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 15) and not sysconfig.get_config_var("Py_GIL_DISABLED")'
+          python -c 'import os, sys, sysconfig; assert sys.implementation.name == "cpython" and sys.version_info[:2] == tuple(map(int, os.environ["EXPECTED_PYTHON"].split("."))) and not sysconfig.get_config_var("Py_GIL_DISABLED")'
           python -m pip install -c constraints.txt dist/*.whl
           python -m pip check
           python -c "from importlib.util import find_spec; assert find_spec('fitburst') is None"
           burstsurveyor doctor
-          burstsurveyor example two-pulse.npz
           burstsurveyor fit examples/two-pulse.npz run --workers 1
           burstsurveyor verify run
+      - name: Run the default regression suite on Python 3.15
+        if: matrix.python == '3.15'
+        run: |
+          burstsurveyor example two-pulse.npz
           burstsurveyor prepare two-pulse.npz review-run --workers 1
           burstsurveyor verify review-run/fit
           python -m unittest discover -s tests -v
@@ -67,6 +73,9 @@ jobs:
           burstsurveyor doctor --exporter fitburst
           burstsurveyor fit examples/two-pulse.npz reference-run --workers 1 --exporter fitburst
           burstsurveyor verify reference-run
+      - name: Run the FitBurst regression suite on Python 3.15
+        if: matrix.python == '3.15'
+        run: |
           python -m unittest discover -s tests -v
       - name: Check both exports against the bundled example
         shell: python

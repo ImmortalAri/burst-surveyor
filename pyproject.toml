@@ -4,14 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "burst-surveyor"
-version = "0.4.0"
+version = "0.4.1"
 authors = [{name = "Ari Polterovich"}]
 description = "Automated morphology fitting of radio bursts and folded pulsar profiles"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "vendor/NOTICE.md", "vendor/FITBURST-LICENSE.txt"]
-requires-python = ">=3.15,<3.16"
+requires-python = ">=3.12,<3.16"
 classifiers = [
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: 3.15",
   "Programming Language :: Python :: Implementation :: CPython",
 ]
