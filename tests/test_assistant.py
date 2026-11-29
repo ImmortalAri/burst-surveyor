@@ -88,6 +88,18 @@ class AssistantTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exporter"):
             assistant.prepare(source, workspace, workers=1, auto_rescue=False, resume=True, exporter="internal")
 
+    def test_penalized_session_records_the_fitting_policy_on_resume(self):
+        source = self.raw / "two.npz"
+        workspace = self.root / self._testMethodName
+        options = dict(workers=1, auto_rescue=False, penalized_refinement=True)
+        assistant.prepare(source, workspace, **options)
+        self.assertTrue(read(workspace / "session.json")["penalized_refinement"])
+        manifest = read(workspace / "fit/manifest.json")
+        self.assertTrue(manifest["method"]["policy"]["penalized_refinement"])
+        assistant.prepare(source, workspace, resume=True, **options)
+        with self.assertRaisesRegex(ValueError, "refinement"):
+            assistant.prepare(source, workspace, workers=1, resume=True, auto_rescue=False)
+
     def test_guarded_challenger_and_final_review(self):
         d, items = self.clone()
         with self.assertRaisesRegex(ValueError, "Pending"):

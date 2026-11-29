@@ -154,7 +154,7 @@ def refine(d, rows, incumbent, residual, deadline, *, units=None):
     and uses fixed iteration and work limits.
     All masks and authoritative weights come from the caller's existing d.
     """
-    if units is None and not d.c.get("periodic"):
+    if units is None and d.c.get("penalized_refinement"):
         units = noise_units(d)
     timed_families = np.isfinite(deadline) and not d.c.get("periodic")
     begin = time.monotonic()

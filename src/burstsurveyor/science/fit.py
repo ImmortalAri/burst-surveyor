@@ -13,6 +13,7 @@ from .engine import Event, InputError, Limit, optimizer
 from .input import load_raw
 from .model import pulse
 from .native import finalize
+from .refinement import validate_refinement
 from .objective import ReconstructionData, choose, score
 
 
@@ -114,21 +115,23 @@ def region_parts(d, regions):
     return parts
 
 
-def fit_event(path, scratch_directory, *, mode="bounded"):
+def fit_event(path, scratch_directory, *, mode="bounded", penalized_refinement=False):
     """Fit raw intensity pixels. Return the selected row and every search receipt."""
     if mode not in {"fast", "bounded", "scintillation", "combined", "pulsar"}:
         raise ValueError("mode must be 'fast', 'bounded', 'scintillation', 'combined' or 'pulsar'")
+    validate_refinement(mode, penalized_refinement)
     with threadpool_limits(limits=1):
-        return _fit_event(path, scratch_directory, mode)
+        return _fit_event(path, scratch_directory, mode, penalized_refinement)
 
 
-def _fit_event(path, scratch_directory, mode):
+def _fit_event(path, scratch_directory, mode, penalized_refinement):
     started = time.monotonic()
     raw, entry = load_raw(path, scratch_directory)
     stage_seconds = {"staging": time.monotonic() - started}
     stage_start = time.monotonic()
     config = load_config()
     config["periodic"] = mode == "pulsar"
+    config["penalized_refinement"] = penalized_refinement
     if mode == "bounded":
         config.update(config["bounded_initial_work"])
     origin = 0

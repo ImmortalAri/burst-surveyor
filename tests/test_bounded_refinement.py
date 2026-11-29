@@ -10,7 +10,7 @@ from burstsurveyor.science.fit import fit_event, load_config
 from burstsurveyor.science.refinement import added_overlap, noise_units, select
 
 
-def fit_pulses(seed, *, second=False, bandpass=False):
+def fit_pulses(seed, *, second=False, bandpass=False, **options):
     rng = np.random.default_rng(seed)
     channels, bins = 32, np.arange(96)
     raw = rng.normal(size=(channels, len(bins)))
@@ -26,12 +26,12 @@ def fit_pulses(seed, *, second=False, bandpass=False):
     with tempfile.TemporaryDirectory() as scratch:
         path = Path(scratch) / "observation.npz"
         np.savez(path, data_full=raw.astype("float32"), metadata=json.dumps(grid))
-        return fit_event(path, scratch)
+        return fit_event(path, scratch, **options)
 
 
 class BoundedRefinementTests(unittest.TestCase):
     def test_single_noisy_pulse_rejects_overlapping_split(self):
-        fit = fit_pulses(17)
+        fit = fit_pulses(17, penalized_refinement=True)
         base = fit["fast_selected"]
         candidates = fit["bounded_review"]["spectral_review"]["candidates"]
         self.assertTrue(any(added_overlap(row, base, load_config())
@@ -39,18 +39,34 @@ class BoundedRefinementTests(unittest.TestCase):
         self.assertEqual(fit["selected"]["n"], 1)
 
     def test_single_pulse_with_bandpass_ripple(self):
-        fit = fit_pulses(5, bandpass=True)
+        fit = fit_pulses(5, bandpass=True, penalized_refinement=True)
         review = fit["bounded_review"]["spectral_review"]
         self.assertGreater(len(review["candidates"]), 0)
         self.assertEqual(review["status"], "incumbent_retained")
         self.assertEqual(fit["selected"]["n"], 1)
 
     def test_blended_pair_survives_refinement(self):
-        fit = fit_pulses(2, second=True)
+        fit = fit_pulses(2, second=True, penalized_refinement=True)
         self.assertEqual(fit["fast_selected"]["n"], 1)
         selected = fit["selected"]
         self.assertEqual(selected["n"], 2)
         np.testing.assert_allclose(selected["x"][1:10:5], [45.0, 49.5], atol=0.6)
+
+    def test_default_reproduces_the_archived_single_pulse_choice(self):
+        # Refit with v0.4.1 on the same input, using its original near-tie selector.
+        fit = fit_pulses(17)
+        self.assertFalse(fit["bounded_review"]["penalized_refinement"])
+        self.assertEqual(fit["selected"]["name"], "spectral_split_low_two_thirds_high_third_gaussian_native")
+        self.assertEqual(fit["selected"]["n"], 2)
+        self.assertAlmostEqual(fit["selected"]["gain"], 1496.051, delta=0.1)
+        self.assertEqual(fit["bounded_review"]["stages"]["spectral"]["n"], 2)
+
+    def test_only_bounded_mode_accepts_penalized_refinement(self):
+        for mode in ("fast", "scintillation", "combined", "pulsar"):
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "requires bounded mode"):
+                fit_event("missing.npz", ".", mode=mode, penalized_refinement=True)
+        with self.assertRaisesRegex(ValueError, "boolean"):
+            fit_event("missing.npz", ".", penalized_refinement="false")
 
     def test_added_parameters_must_clear_both_noise_floors(self):
         config = load_config()

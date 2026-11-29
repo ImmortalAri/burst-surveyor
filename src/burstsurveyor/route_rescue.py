@@ -7,7 +7,7 @@ from threadpoolctl import threadpool_limits
 
 from ._dispatch import estimate_bytes, memory_budget, run_isolated
 from ._storage import read, sha256, write
-from .batch import _method, _run_exporter, verify
+from .batch import _method_for_run, _run_exporter, verify
 from .review import find_event
 
 
@@ -68,7 +68,7 @@ def route_rescue(run, source, output):
     if manifest["method"]["policy"]["mode"] != "bounded":
         raise ValueError("Routed rescue requires a sealed bounded fit")
     exporter = _run_exporter(manifest)
-    if manifest["method"] != _method("bounded", exporter):
+    if manifest["method"] != _method_for_run(manifest):
         raise ValueError("Use the same scientific method and runtime as the sealed fit")
     events = [e for e in stock["events"] if e["input_name"] == source.name]
     if not events or sha256(source) != events[0]["source_sha256"]:

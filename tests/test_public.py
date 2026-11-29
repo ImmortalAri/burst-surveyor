@@ -42,6 +42,20 @@ class PublicContractTests(unittest.TestCase):
         self.assertEqual(doctor["product"], "burst surveyor")
         self.assertNotIn("version", doctor)
 
+    def test_penalized_flag_rejects_other_modes_before_creating_output(self):
+        from burstsurveyor.cli import _parser, _run
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for command in ("fit", "prepare"):
+                output = Path(tmp) / command
+                with self.subTest(command=command):
+                    args = _parser().parse_args([
+                        command, "missing.npz", str(output), "--mode", "pulsar", "--penalized-refinement"
+                    ])
+                    with self.assertRaisesRegex(ValueError, "requires bounded mode"):
+                        _run(args)
+                    self.assertFalse(output.exists())
+
     def test_machine_schemas(self):
         for kind in ("proposal", "results"):
             out = subprocess.run(

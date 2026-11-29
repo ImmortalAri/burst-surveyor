@@ -88,6 +88,22 @@ class BatchTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             batch.fit(self.inputs, self.run_dir, workers=2)
 
+    def test_penalized_refinement_is_sealed_and_checked_on_resume(self):
+        source = self.inputs / "two pulses.npz"
+        self.assertFalse(read(self.run_dir / "manifest.json")["method"]["policy"]["penalized_refinement"])
+        with TemporaryDirectory() as tmp:
+            run = Path(tmp) / "penalized"
+            result = batch.fit(source, run, penalized_refinement=True)
+            self.assertTrue(read(run / "manifest.json")["method"]["policy"]["penalized_refinement"])
+            self.assertEqual(batch.fit(source, run, resume=True, penalized_refinement=True), result)
+            with self.assertRaisesRegex(ValueError, "original refinement policy"):
+                batch.fit(source, run, resume=True)
+            self.assertEqual(batch.verify(run), result)
+            invalid = Path(tmp) / "invalid"
+            with self.assertRaises(ValueError):
+                batch.fit(source, invalid, mode="pulsar", penalized_refinement=True)
+            self.assertFalse(invalid.exists())
+
     def test_deferred_input_does_not_block_export_of_its_neighbor(self):
         with TemporaryDirectory() as tmp:
             directory = Path(tmp) / "batch"

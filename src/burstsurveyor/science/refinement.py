@@ -6,6 +6,13 @@ from scipy.optimize import linear_sum_assignment
 from .proposals import choose_single_ceiling
 
 
+def validate_refinement(mode, penalized_refinement):
+    if not isinstance(penalized_refinement, bool):
+        raise ValueError("penalized_refinement must be a boolean")
+    if penalized_refinement and mode != "bounded":
+        raise ValueError("Penalized refinement requires bounded mode")
+
+
 def noise_units(data):
     """Estimate the gain from fitting one noise degree of freedom under each weighting."""
     grouped_variance = np.var(data.y[:, data.noise_time], axis=1, ddof=1)
@@ -55,7 +62,7 @@ def select(rows, incumbent, config, units):
                 continue
         eligible.append(row)
 
-    if units is None:  # Folded profiles use their original circular selection rule.
+    if units is None:  # Default for bounded fits and folded profiles.
         return choose_single_ceiling(eligible)
 
     def rank(row):

@@ -54,7 +54,12 @@ def _run_exporter(manifest):
     return manifest["method"]["policy"].get("exporter", "fitburst")
 
 
-def _method(mode="bounded", exporter=None):
+def _method_for_run(manifest):
+    policy = manifest["method"]["policy"]
+    return _method(policy["mode"], _run_exporter(manifest), policy.get("penalized_refinement", False))
+
+
+def _method(mode="bounded", exporter=None, penalized_refinement=False):
     from ._upstream import verified_sources
 
     exporter = resolve_exporter(mode, exporter)
@@ -91,6 +96,7 @@ def _method(mode="bounded", exporter=None):
         "policy": {
             "mode": mode,
             "exporter": exporter,
+            "penalized_refinement": penalized_refinement,
             "reserve_mib": RESERVE_MIB,
             "reserve_fraction": RESERVE_FRACTION,
             "threads_per_worker": 1,
@@ -149,6 +155,7 @@ def _run_task(task):
     stage, raw, output, primary, event, primary_hash, *options = task
     mode = options[0] if options else 'bounded'
     exporter = options[1] if len(options) > 1 else None
+    penalized_refinement = options[2] if len(options) > 2 else False
     started = time.monotonic()
     incumbent = None
     if stage == "native":
@@ -161,7 +168,7 @@ def _run_task(task):
     with tempfile.TemporaryDirectory(dir=output) as tmp, threadpool_limits(limits=1):
         try:
             if stage == "primary":
-                result = fit_event(raw, Path(tmp), mode=mode)
+                result = fit_event(raw, Path(tmp), mode=mode, penalized_refinement=penalized_refinement)
             else:
                 result = export_event(
                     raw, incumbent, output / (event["id"] + ".npz"), Path(tmp), exporter=exporter
@@ -351,6 +358,7 @@ def _run_stage(directory, paths, manifest, stage, workers, primary):
                 primary.get(event["id"]),
                 manifest['method']['policy']['mode'],
                 _run_exporter(manifest),
+                manifest["method"]["policy"].get("penalized_refinement", False),
             )
 
         def progress(status, **extra):
@@ -423,7 +431,7 @@ def _run_stage(directory, paths, manifest, stage, workers, primary):
                 defer=defer if manifest.get("defer_memory") else None,
             )
             _require(
-                _method(manifest['method']['policy']['mode'], _run_exporter(manifest)) == manifest["method"],
+                _method_for_run(manifest) == manifest["method"],
                 "Scientific source or numerical environment changed during fitting",
             )
             _require(len(hashes) == len(manifest["events"]), "Stage has missing events")
@@ -505,12 +513,16 @@ def _summary(directory, manifest):
     }
 
 
-def fit(inputs, output, *, workers="auto", resume=False, defer_memory=False, mode="bounded", exporter=None):
+def fit(inputs, output, *, workers="auto", resume=False, defer_memory=False, mode="bounded",
+        exporter=None, penalized_refinement=False):
     """Fit one NPZ or an NPZ directory; return the sealed, JSON-serializable result summary.
 
     Completed event receipts survive interruption. Resume using the same input roster,
     method, dependency versions and worker policy. Each event uses the validated bounded fit.
     """
+    from .science.refinement import validate_refinement
+
+    validate_refinement(mode, penalized_refinement)
     workers = worker_setting(workers)
     if type(defer_memory) is not bool:
         raise ValueError("defer_memory must be a boolean")
@@ -527,7 +539,7 @@ def fit(inputs, output, *, workers="auto", resume=False, defer_memory=False, mod
         manifest = {
             "schema_version": SCHEMA,
             "created_utc": utc(),
-            "method": _method(mode, exporter),
+            "method": _method(mode, exporter, penalized_refinement),
             "workers": workers,
             "defer_memory": defer_memory,
             "events": _inventory(paths),
@@ -549,13 +561,17 @@ def fit(inputs, output, *, workers="auto", resume=False, defer_memory=False, mod
                 "Resume with the original memory policy",
             )
             _require(manifest['method']['policy']['mode'] == mode, 'Resume with the original fitting mode')
+            _require(
+                manifest["method"]["policy"].get("penalized_refinement", False) == penalized_refinement,
+                "Resume with the original refinement policy",
+            )
             saved_exporter = _run_exporter(manifest)
             if exporter is not None:
                 _require(exporter == saved_exporter, "Resume with the original exporter")
             if (directory / "seal.json").exists():
                 return verify(directory)
             _require(
-                _method(mode, saved_exporter) == manifest["method"],
+                _method_for_run(manifest) == manifest["method"],
                 "Resume requires the original scientific source and environment",
             )
         else:

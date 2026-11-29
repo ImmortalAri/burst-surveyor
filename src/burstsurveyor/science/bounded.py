@@ -37,7 +37,8 @@ def stage(row):
 def refine(d, rows, incumbent, residual, *, source_sha256, residual_pair=None):
     started = time.monotonic()
     periodic = d.c.get("periodic")
-    units = None if periodic else noise_units(d)
+    penalized = d.c.get("penalized_refinement", False)
+    units = noise_units(d) if penalized else None
     selected = select(rows, incumbent, d.c, units)
     stages = {"fast": stage(incumbent), "pool": stage(selected)}
     if periodic:
@@ -52,6 +53,7 @@ def refine(d, rows, incumbent, residual, *, source_sha256, residual_pair=None):
     receipt = dict(
         mode="bounded",
         stages=stages,
+        penalized_refinement=penalized,
         refinement_noise_units=units,
         hook_seconds=12.0 if periodic else None,
         work_limits=None if periodic else dict(d.c["bounded_refinement_work"]),
@@ -75,7 +77,7 @@ def refine(d, rows, incumbent, residual, *, source_sha256, residual_pair=None):
         receipt["proposal"] = proposal
         challenger = proposal.get("challenger")
         if challenger:
-            candidates = [challenger] if periodic else proposal["candidates"]
+            candidates = proposal["candidates"] if penalized else [challenger]
             checked = []
             for candidate in candidates:
                 try:
@@ -97,7 +99,7 @@ def refine(d, rows, incumbent, residual, *, source_sha256, residual_pair=None):
     d.native_work = 0
     d.evaluations = 0
     try:
-        selected, spectral_review = spectral_refine(
+        spectral_selected, spectral_review = spectral_refine(
             d, rows, selected, residual, time.monotonic() + spectral_seconds, units=units
         )
         spectral_review["work"] = dict(d.e.budget)
@@ -107,6 +109,7 @@ def refine(d, rows, incumbent, residual, *, source_sha256, residual_pair=None):
         d.e.budget = original_budget
         d.native_work = original_native + d.native_work
         d.evaluations = original_evaluations + d.evaluations
+    selected = spectral_selected if penalized else select([spectral_selected], selected, d.c, units)
     stages["spectral"] = stage(selected)
     receipt["spectral_review"] = spectral_review
     receipt["spectral_seconds"] = time.monotonic() - spectral_start

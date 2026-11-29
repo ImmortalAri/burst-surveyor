@@ -13,6 +13,7 @@ from ._dispatch import worker_setting
 from ._storage import read, run_lock, sha256, write
 from ._upstream import resolve_exporter
 from .batch import _run_exporter, fit, verify
+from .science.refinement import validate_refinement
 from .diagnostics import diagnostic_data
 from .component_review import component_review
 from .review import find_event, load_for_review, plot_verified_event, queue
@@ -37,11 +38,12 @@ def _raw(inputs, event):
     return source
 
 
-def _policy(workers, auto_rescue=True, mode="bounded", exporter=None):
+def _policy(workers, auto_rescue=True, mode="bounded", exporter=None, penalized_refinement=False):
     return {
         "schema_version": 1,
         "workers": workers,
         "auto_rescue": auto_rescue,
+        "penalized_refinement": penalized_refinement,
         "mode": mode,
         **({"exporter": exporter} if exporter is not None else {}),
         "maximum_challenges_per_event": 1,
@@ -54,10 +56,12 @@ def _policy(workers, auto_rescue=True, mode="bounded", exporter=None):
 
 
 def _check_session(ws):
-    policy = read(ws / "session.json")
+    policy = {"penalized_refinement": False, **read(ws / "session.json")}
     manifest = read(ws / "fit/manifest.json")
     _check(
-        policy == _policy(policy.get("workers"), policy.get("auto_rescue"), policy.get("mode", "bounded"), policy.get("exporter"))
+        policy == _policy(policy.get("workers"), policy.get("auto_rescue"), policy.get("mode", "bounded"),
+                          policy.get("exporter"), policy["penalized_refinement"])
+        and policy["penalized_refinement"] == manifest["method"]["policy"].get("penalized_refinement", False)
         and policy["workers"] == manifest["workers"]
         and policy.get("exporter", "fitburst") == _run_exporter(manifest),
         "Assistant policy, source, exporter or sealed worker count changed",
@@ -275,9 +279,11 @@ def _review_queue(ws, summary):
     return publish(ws / "review", rows, dict(baseline_seal_sha256=sha256(ws / "fit/seal.json"), session_sha256=sha256(ws / "session.json")))
 
 
-def prepare(inputs, workspace, *, workers="auto", resume=False, auto_rescue=True, mode="bounded", exporter=None):
+def prepare(inputs, workspace, *, workers="auto", resume=False, auto_rescue=True, mode="bounded",
+            exporter=None, penalized_refinement=False):
     """Produce the sealed fit and evidence packets for assistant inspection."""
     inputs, ws = Path(inputs).resolve(), Path(workspace).resolve()
+    validate_refinement(mode, penalized_refinement)
     workers = worker_setting(workers)
     if not resume:
         exporter = resolve_exporter(mode, exporter)
@@ -286,23 +292,26 @@ def prepare(inputs, workspace, *, workers="auto", resume=False, auto_rescue=True
         raise ValueError("Resume needs the original assistant workspace")
     with run_lock(ws):
         if resume:
-            existing = read(ws / "session.json")
+            existing = {"penalized_refinement": False, **read(ws / "session.json")}
+            _check(existing["penalized_refinement"] == penalized_refinement,
+                   "Resume with the original penalized refinement setting")
             if workers == "auto":
                 workers = existing["workers"]
             saved = existing.get("exporter", "fitburst")
             exporter = resolve_exporter(mode, saved if exporter is None else exporter)
             _check(
-                exporter == saved and existing == _policy(workers, auto_rescue, mode, existing.get("exporter")),
+                exporter == saved and existing == _policy(workers, auto_rescue, mode, existing.get("exporter"), penalized_refinement),
                 "Assistant policy, sources, exporter or worker configuration changed",
             )
         else:
-            write(ws / "session.json", _policy(workers, auto_rescue, mode, exporter))
+            write(ws / "session.json", _policy(workers, auto_rescue, mode, exporter, penalized_refinement))
         summary = fit(
             inputs,
             ws / "fit",
             workers=workers,
             resume=(ws / "fit/manifest.json").is_file(),
             defer_memory=mode != 'pulsar',
+            penalized_refinement=penalized_refinement,
             mode=mode,
             exporter=exporter,
         )

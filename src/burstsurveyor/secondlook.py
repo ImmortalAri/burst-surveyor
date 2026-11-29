@@ -417,7 +417,7 @@ def _attempt_from_prediction(source, event, native, prediction, packet, director
 
 def second_look(run, inputs, output, *, proposal=None, limit=8, resume=False):
     """Evaluate at most one additional pulse per routed event into a separate output."""
-    from .batch import _method, _run_exporter, verify
+    from .batch import _method_for_run, _run_exporter, verify
     from .science import inspect_npz
     from ._dispatch import estimate_bytes, memory_budget
     from threadpoolctl import threadpool_limits
@@ -464,7 +464,7 @@ def second_look(run, inputs, output, *, proposal=None, limit=8, resume=False):
         policy=POLICY,
         event_ids=[e["id"] for e in events],
         proposal=packet,
-        science=_method("bounded", exporter),
+        science=_method_for_run(manifest),
         controller_sources={
             name: sha256(Path(__file__).with_name(name))
             for name in ("secondlook.py", "review.py")

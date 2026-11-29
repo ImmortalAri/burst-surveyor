@@ -62,6 +62,10 @@ def _parser():
     prepare.add_argument("--mode", choices=("bounded", "combined", "scintillation", "pulsar"), default="bounded",
                          help="bounded is the default; pulsar fits one complete folded rotation")
     for command in (fit, prepare):
+        command.add_argument(
+            "--penalized-refinement", action="store_true",
+            help="require a noise-scaled gain for added parameters in bounded fits",
+        )
         command.add_argument("--workers", type=_workers, default="auto", metavar="auto|N",
                              help="worker limit (default: auto)")
         command.add_argument(
@@ -147,7 +151,8 @@ def _run(args):
         if args.command == "prepare":
             return assistant.prepare(
                 args.inputs, args.workspace, workers=args.workers, resume=args.resume,
-                auto_rescue=not args.no_auto_rescue, mode=args.mode, exporter=args.exporter
+                auto_rescue=not args.no_auto_rescue, mode=args.mode, exporter=args.exporter,
+                penalized_refinement=args.penalized_refinement,
             )
         if args.command == "decide":
             return assistant.decide(args.workspace, args.inputs, args.decisions)
@@ -203,7 +208,8 @@ def _run(args):
         if args.limit < 1:
             raise ValueError("--limit must be positive")
         summary = _brief(
-            fit(args.inputs, args.output, workers=args.workers, resume=args.resume, mode=args.mode, exporter=args.exporter),
+            fit(args.inputs, args.output, workers=args.workers, resume=args.resume, mode=args.mode,
+                exporter=args.exporter, penalized_refinement=args.penalized_refinement),
             args.output,
         )
         if args.second_look:

@@ -1,6 +1,6 @@
 # How burst surveyor fits a burst
 
-This walkthrough follows one dedispersed observation through `burstsurveyor fit` in the default `bounded` mode. burst surveyor chooses the candidate models, fits their parameters and compares their predictions. By default it evaluates the selected pulse model on the original grid for export. Folded pulsar profiles and the experimental spectral modes have different search rules. [Selection modes](selection.md)
+This walkthrough follows one dedispersed observation through `burstsurveyor fit` in the default `bounded` mode. The fitter chooses the candidate models, fits their parameters and compares their predictions. By default it evaluates the selected pulse model on the original grid for export. Folded pulsar profiles and the experimental spectral modes have different search rules. [Selection modes](selection.md)
 
 ## From intensity to starting guesses
 
@@ -26,9 +26,11 @@ A residual can suggest a model the initial search missed. The code subtracts the
 
 Bounded refinement revisits the initial trials, tests residual additions or replacements, then checks for structure across frequency bands. Each stage compares its candidates with the current fit on the original pixels. Gain must hold or improve under both the off-burst variance weights and the alternate channel RMS weights.
 
-Adding $\Delta k=5\Delta N+\Delta s$ parameters requires a gain increase greater than $\max(h\Delta k,0.0005\max(0,G))$ under each weighting, with $G$ the current gain for that weighting. The primary noise scale $h$ starts at the median off-burst variance of the normalized frequency-group profiles, with a minimum of one. It is multiplied by $(1+\rho)/(1-\rho)$ for each positive lag-one correlation estimate in time and across adjacent frequency groups. The alternate scale multiplies this result by the mean ratio of primary to RMS variance over usable channels. These factors approximate the extra variance from correlations.
+By default, among candidates that preserve both gains, refinement picks the simplest model within the larger of 0.02 gain units and 0.1% of the best positive primary gain.
 
-The threshold doubles if an added arrival is closer to another at 600 MHz than half their widths added in quadrature or one quarter of the candidate scattering time. To identify added arrivals, the code pairs old and new times to minimize their total absolute separation. Among eligible candidates it maximizes primary $G-h(5N+s)$, breaking ties by parameter count. Each search stage records its choice. The search ends after the scheduled trials or work budget, with a ceiling of seven components. A final residual scan records remaining structure. [Refinement rule](../src/burstsurveyor/science/refinement.py), [spectral trials](../src/burstsurveyor/science/spectral_split.py) and [search budgets](../src/burstsurveyor/science/config.json)
+With `--penalized-refinement`, adding $\Delta k=5\Delta N+\Delta s$ parameters requires a gain increase greater than $\max(h\Delta k,0.0005\max(0,G))$ under each weighting, with $G$ the current gain for that weighting. The primary noise scale $h$ starts at the median off-burst variance of the normalized frequency-group profiles, with a minimum of one. It is multiplied by $(1+\rho)/(1-\rho)$ for each positive lag-one correlation estimate in time and across adjacent frequency groups. The alternate scale multiplies this result by the mean ratio of primary to RMS variance over usable channels. These factors approximate the extra variance from correlations.
+
+The threshold doubles if an added arrival is closer to another at 600 MHz than half their widths added in quadrature or one quarter of the candidate scattering time. To identify added arrivals, the code pairs old and new times to minimize their total absolute separation. Among eligible candidates the penalized rule maximizes primary $G-h(5N+s)$, breaking ties by parameter count. Each search stage records its choice. The search ends after the scheduled trials or work budget, with a ceiling of seven components. A final residual scan records remaining structure. [Refinement rule](../src/burstsurveyor/science/refinement.py), [spectral trials](../src/burstsurveyor/science/spectral_split.py) and [search budgets](../src/burstsurveyor/science/config.json)
 
 ## Worked example with two pulses
 
