@@ -34,7 +34,9 @@ burstsurveyor fit two-pulse.npz run
 burstsurveyor verify run
 ```
 
-The default mode fits dedispersed bursts without periodic wrapping. Supply one [NPZ file](reference.md) or a directory of NPZ files and a new output directory. To resume an interrupted run, repeat the fit command with the same inputs, mode and worker count and add `--resume`.
+The default mode fits dedispersed bursts without periodic wrapping. Supply one [NPZ file](reference.md) or a directory of NPZ files and a new output directory. To resume an interrupted run, repeat the original command with `--resume`.
+
+For a bounded FRB fit, `fit` and `prepare` accept `--penalized-refinement`. Its threshold for an added component scales with the measured noise and doubles for close overlaps. In [injection tests](validation.md#component-counts) it reduced false splits and missed some weak pairs.
 
 `run/results.json` contains one entry per observation. For an exported fit, the entry gives the component count, scattering model, fit scores and path to the prediction NPZ. Modeled intensity is `prediction + baseline[:, None]` on the original pixels. An entry without an export records the status and reasons. The [reference](reference.md#export) describes the arrays and units.
 
