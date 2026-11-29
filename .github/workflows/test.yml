@@ -19,14 +19,39 @@ jobs:
         with:
           python-version: '3.15'
           check-latest: true
-      - name: Build the distribution and verify the optional FitBurst wheel
+      - name: Build the source distribution and wheel
+        env:
+          BUILD_REF: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
         run: |
           python vendor/verify.py
-          python -m pip wheel --no-deps . -w dist
+          python -m pip install build twine
+          source_dir="$RUNNER_TEMP/package-source"
+          mkdir -p "$source_dir"
+          git archive HEAD | tar -x -C "$source_dir"
+          python scripts/package_readme.py "$source_dir" "$BUILD_REF"
+          python -m build "$source_dir" --outdir "$GITHUB_WORKSPACE/dist"
+          python -m twine check --strict dist/*
+      - name: Check wheel licenses and source inputs
+        shell: python
+        run: |
+          import tarfile
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          wheel, = Path('dist').glob('*.whl')
+          source, = Path('dist').glob('*.tar.gz')
+          with ZipFile(wheel) as archive:
+              prefix = next(n for n in archive.namelist() if n.endswith('.dist-info/METADATA')).removesuffix('METADATA')
+              for path in ['LICENSE', 'vendor/NOTICE.md', 'vendor/FITBURST-LICENSE.txt']:
+                  assert archive.read(prefix + 'licenses/' + path) == Path(path).read_bytes(), path
+          with tarfile.open(source) as archive:
+              paths = {n.partition('/')[2] for n in archive.getnames()}
+              assert {'examples/two-pulse.npz', 'examples/route-rescue-crowded.npz',
+                      'vendor/fitburst-0.1.0-py3-none-any.whl', 'docs/guide.md'} <= paths
       - uses: actions/upload-artifact@v4
         with:
-          name: burst-surveyor-wheel
-          path: dist/*.whl
+          name: burst-surveyor-distributions
+          path: dist/
           if-no-files-found: error
 
   test:
@@ -36,6 +61,7 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
         python: ['3.12', '3.13', '3.14', '3.15']
+        archive: ['whl', 'tar.gz']
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -45,38 +71,37 @@ jobs:
           check-latest: true
       - uses: actions/download-artifact@v4
         with:
-          name: burst-surveyor-wheel
+          name: burst-surveyor-distributions
           path: dist
       - name: Test default installation without FitBurst
         env:
           EXPECTED_PYTHON: ${{ matrix.python }}
         run: |
           python -c 'import os, sys, sysconfig; assert sys.implementation.name == "cpython" and sys.version_info[:2] == tuple(map(int, os.environ["EXPECTED_PYTHON"].split("."))) and not sysconfig.get_config_var("Py_GIL_DISABLED")'
-          python -m pip install -c constraints.txt dist/*.whl
+          python -m pip install -c constraints.txt dist/*.${{ matrix.archive }} pytest
           python -m pip check
           python -c "from importlib.util import find_spec; assert find_spec('fitburst') is None"
+          burstsurveyor --help
           burstsurveyor doctor
           burstsurveyor fit examples/two-pulse.npz run --workers 1
           burstsurveyor verify run
-      - name: Run the default regression suite on Python 3.15
-        if: matrix.python == '3.15'
+      - name: Run the default regression suite
         run: |
           burstsurveyor example two-pulse.npz
           burstsurveyor prepare two-pulse.npz review-run --workers 1
           burstsurveyor verify review-run/fit
-          python -m unittest discover -s tests -v
+          python -m pytest -q
       - name: Test optional FitBurst installation and reference export
         run: |
-          wheel=(dist/*.whl)
-          python -m pip install -c constraints.txt --find-links vendor "${wheel[0]}[fitburst]"
+          artifact=(dist/*.${{ matrix.archive }})
+          python -m pip install -c constraints.txt --find-links vendor "${artifact[0]}[fitburst]"
           python -m pip check
           burstsurveyor doctor --exporter fitburst
           burstsurveyor fit examples/two-pulse.npz reference-run --workers 1 --exporter fitburst
           burstsurveyor verify reference-run
-      - name: Run the FitBurst regression suite on Python 3.15
-        if: matrix.python == '3.15'
+      - name: Run the FitBurst regression suite
         run: |
-          python -m unittest discover -s tests -v
+          python -m pytest -q
       - name: Check both exports against the bundled example
         shell: python
         run: |
