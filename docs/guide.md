@@ -15,10 +15,10 @@ The [GitHub releases](https://github.com/ImmortalAri/burst-surveyor/releases) in
 python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/latest/download/constraints.txt burst-surveyor
 ```
 
-Folded pulsars, experimental spectral modes and reference exports require FitBurst. Install its wheel from the same release. The following command uses the current release.
+Folded pulsars, experimental spectral modes and reference exports require FitBurst. Install the optional dependencies with the FitBurst wheel from the same release.
 
 ```sh
-python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/latest/download/constraints.txt https://github.com/ImmortalAri/burst-surveyor/releases/latest/download/fitburst-0.1.0-py3-none-any.whl
+python -m pip install -c https://github.com/ImmortalAri/burst-surveyor/releases/latest/download/constraints.txt "burst-surveyor[fitburst]" https://github.com/ImmortalAri/burst-surveyor/releases/latest/download/fitburst-0.1.0-py3-none-any.whl
 python -m burstsurveyor doctor --exporter fitburst
 ```
 
@@ -36,7 +36,7 @@ burstsurveyor verify run
 
 The default mode fits dedispersed bursts without periodic wrapping. Supply one [NPZ file](reference.md) or a directory of NPZ files and a new output directory. To resume an interrupted run, repeat the original command with `--resume`.
 
-For a bounded FRB fit, `fit` and `prepare` accept `--penalized-refinement`. Its threshold for an added component scales with the measured noise and doubles for close overlaps. In [injection tests](validation.md#component-counts) it reduced false splits and missed some weak pairs.
+The bounded fit requires a larger gain to add a component near another arrival. Use `--unpenalized-refinement` with `fit` or `prepare` to use the earlier, more sensitive rule. New bounded runs record the choice in `results.json` under `refinement_mode`. [False splits and weak-pair recovery](validation.md#component-counts)
 
 `run/results.json` contains one entry per observation. For an exported fit, the entry gives the component count, scattering model, fit scores and path to the prediction NPZ. Modeled intensity is `prediction + baseline[:, None]` on the original pixels. An entry without an export records the status and reasons. The [reference](reference.md#export) describes the arrays and units.
 

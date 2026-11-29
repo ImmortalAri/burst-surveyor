@@ -19,7 +19,7 @@ def prepare(source, ref):
     if ref.startswith("v"):
         if ref != f"v{version}":
             raise ValueError(f"Release tag {ref} differs from package version {version}")
-        if not re.search(r"^date-released:\s*\S+", cff, re.M):
+        if not re.search(r"^date-released:[ \t]+[^#\s]", cff, re.M):
             raise ValueError("Set date-released in CITATION.cff before tagging a release")
     elif not re.fullmatch(r"[0-9a-f]{40}", ref):
         raise ValueError("Expected a release tag or a full commit hash")
