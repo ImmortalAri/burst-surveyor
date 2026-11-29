@@ -4,10 +4,15 @@ burst surveyor automatically fits dedispersed radio bursts and folded pulsar pro
 
 ## Fit an observation
 
-Use a fresh environment with standard 64-bit CPython 3.12 through 3.15. Install the released package from PyPI and fit the bundled two-pulse example.
+Install Burst Surveyor from PyPI in a fresh environment with standard 64-bit CPython 3.12 through 3.15.
 
 ```sh
 python -m pip install burst-surveyor
+```
+
+Run the bundled two-pulse example to write the observation to disk, fit it, and verify the output.
+
+```sh
 burstsurveyor example two-pulse.npz
 burstsurveyor fit two-pulse.npz run
 burstsurveyor verify run
