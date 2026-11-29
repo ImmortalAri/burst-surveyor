@@ -23,7 +23,7 @@ Whole-window gains agreed within 0.1 percentage point for 4,350 of 4,445 v0.2.0 
 
 ### Refinement on known-pulse injections
 
-The bounded default in 0.5.0.dev1 requires each increase in complexity to improve on the simpler fit selected so far. We tested four penalty weights on the same observations. On measured Catalog 2 grids, the goal was to split at most 12% of injected singles and recover both arrivals in at least 16.5% of weak pairs. Only weight 1.5 met both targets. Each row below uses 130 observed noise backgrounds, 260 injected singles and 520 weak pairs.
+The bounded default in v0.5.0 requires each increase in complexity to improve on the simpler fit selected so far. We tested four penalty weights on the same observations. On measured Catalog 2 grids, the goal was to split at most 12% of injected singles and recover both arrivals in at least 16.5% of weak pairs. Only weight 1.5 met both targets. Each row below uses 130 observed noise backgrounds, 260 injected singles and 520 weak pairs.
 
 | Noise and fit grid | Singles split, earlier rule | Singles split, new default | Weak pairs recovered, earlier rule | Weak pairs recovered, new default |
 | --- | ---: | ---: | ---: | ---: |

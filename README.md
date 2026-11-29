@@ -18,7 +18,7 @@ burstsurveyor fit two-pulse.npz run
 burstsurveyor verify run
 ```
 
-The selection rules below describe the development version on this branch. To use those rules, [install from a source checkout](docs/guide.md#installation). The guide also covers release wheels and optional FitBurst support.
+See the [installation guide](docs/guide.md#installation) for source installs, release wheels and optional FitBurst support.
 
 The fit recovers two components near 24.5 and 36.5 ms and selects zero scattering. `run/results.json` records the component count, scores and path to the reconstruction. To fit your own data, replace `two-pulse.npz` with an [observation in NPZ format](docs/reference.md) or a directory of observations. Use a new output directory for each run. The default burst fit uses [measured channel time offsets](docs/reference.md#channel-timing) when the input supplies them.
 

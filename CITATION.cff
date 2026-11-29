@@ -3,7 +3,8 @@ message: "Cite burst surveyor and FitBurst."
 title: "burst surveyor"
 repository-code: "https://github.com/immortalari/burst-surveyor"
 type: software
-version: "0.5.0.dev1"
+version: "0.5.0"
+date-released: 2026-11-29
 authors:
   - family-names: "Polterovich"
     given-names: "Ari"

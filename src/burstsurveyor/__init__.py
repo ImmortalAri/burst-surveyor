@@ -1,6 +1,6 @@
 """Automated fitting of radio-burst dynamic spectra."""
 
-__version__ = "0.5.0.dev1"
+__version__ = "0.5.0"
 
 
 def fit(inputs, output, *, workers="auto", resume=False, mode="bounded", exporter=None,

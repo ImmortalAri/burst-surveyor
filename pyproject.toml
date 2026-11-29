@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "burst-surveyor"
-version = "0.5.0.dev1"
+version = "0.5.0"
 authors = [{name = "Ari Polterovich"}]
 description = "Automated morphology fitting of radio bursts and folded pulsar profiles"
 readme = "README.md"
