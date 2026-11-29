@@ -13,7 +13,7 @@ from scipy.ndimage import gaussian_filter1d
 
 from .engine import Limit, optimizer
 from .objective import score
-from .refinement import select
+from .refinement import noise_units, select
 from .amplitudes import amplitude_solve
 
 
@@ -144,7 +144,7 @@ def _timed(review, category, action, trial, field):
         review["timing"][category] += elapsed
 
 
-def refine(d, rows, incumbent, residual, deadline, *, units):
+def refine(d, rows, incumbent, residual, deadline, *, units=None):
     """Return (protected selection, full review), appending completed candidates.
 
     ``deadline`` is absolute monotonic time. ``residual`` may be a cached exact
@@ -154,6 +154,8 @@ def refine(d, rows, incumbent, residual, deadline, *, units):
     and uses fixed iteration and work limits.
     All masks and authoritative weights come from the caller's existing d.
     """
+    if units is None and not d.c.get("periodic"):
+        units = noise_units(d)
     timed_families = np.isfinite(deadline) and not d.c.get("periodic")
     begin = time.monotonic()
     selected = incumbent
