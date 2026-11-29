@@ -11,22 +11,32 @@ burst surveyor v0.2.0 and v0.1.1 reconstructed the same 4,455 of 4,464 CHIME/FRB
 
 Whole-window gain is the fraction of noise-weighted squared error removed relative to a constant intensity per channel. The 90% threshold applies only to positive catalog gains. On-pulse error uses the same weights within the saved v0.1.1 on-pulse mask. The median includes all 4,386 bursts with on-pulse bins.
 
+### Effect of the calibrated default on Catalog 2
+
+We reran 48 observations drawn from the 256-event timing sample. Both rules used the measured channel times. Each retained at least 90% of the published catalog gain in all 48. Both were within 0.1 percentage point of the catalog gain in 47. The calibrated default used 89 components in total, down from 98. Nine bursts lost one component each. Three fits dropped scattering.
+
+On identical pixels, the median change in weighted residual error was zero. The largest increase was 0.0017% over the whole window and 0.0058% on pulse. One observation had no on-pulse bins. The number of physical pulses in each burst is unknown.
+
 ## Component counts
 
 Whole-window gains agreed within 0.1 percentage point for 4,350 of 4,445 v0.2.0 fits (97.9%). Of those fits, 3,093 (71.1%) used a different component count from the catalog.
 
-### Penalized refinement on known-pulse injections
+### Refinement on known-pulse injections
 
-| Noise data | Fit time grid | Singles split, default | Singles split, penalized | Pairs recovered, default | Pairs recovered, penalized |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Catalog 2 intensity | Measured per channel | 108/260 (41.5%) | 44/260 (16.9%) | 98/520 (18.8%) | 91/520 (17.5%) |
-| Catalog 2 intensity | Shared | 112/260 (43.1%) | 45/260 (17.3%) | 100/520 (19.2%) | 93/520 (17.9%) |
+The bounded default in 0.5.0.dev1 requires each increase in complexity to improve on the simpler fit selected so far. We tested four penalty weights on the same observations. On measured Catalog 2 grids, the goal was to split at most 12% of injected singles and recover both arrivals in at least 16.5% of weak pairs. Only weight 1.5 met both targets. Each row below uses 130 observed noise backgrounds, 260 injected singles and 520 weak pairs.
 
-A split is any single pulse fitted with two or more components. A recovered pair has a distinct fitted arrival within the smaller of two bins and 45% of the separation for each injected arrival. All assigned cases enter the rates. The measured-grid penalized fit missed both targets, at most 15% false splits and at least 18% pair recovery. The default retains higher sensitivity on this sample. The catalog false-split rate cannot be inferred from the injected mixture.
+| Noise and fit grid | Singles split, earlier rule | Singles split, new default | Weak pairs recovered, earlier rule | Weak pairs recovered, new default |
+| --- | ---: | ---: | ---: | ---: |
+| Catalog 2, measured channel times | 108 (41.5%) | **23 (8.8%)** | 98 (18.8%) | **86 (16.5%)** |
+| Catalog 2, shared grid | 112 (43.1%) | 25 (9.6%) | 100 (19.2%) | 82 (15.8%) |
 
-On the 65 measured-grid backgrounds outside calibration, the penalized fit split 28/130 singles and recovered 49/260 weak pairs. Across all 130 measured-grid backgrounds, 104 of the 108 original false splits first appeared during spectral refinement. The paired change in false splits was -24.6 percentage points (95% background-bootstrap interval -30.0 to -19.2). The change in pair recovery was -1.3 points (-3.1 to 0.2).
+On the measured grid, the previous opt-in penalty split 44 singles and recovered 91 weak pairs. Increasing the new weight from 1.5 to 3.0 reduced splits from 23 to 6, but recovery fell from 86 to 68.
 
-The default source at `da37a4d` reproduced the v0.2.0 endpoint counts in both Catalog 2 timing sets. In the original timing comparison, measured offsets reduced on-pulse squared error in 720 of 770 paired exports (median reduction 0.0526%). [Timing protocol, input generation and original results](data/v0.2.0-timing-injections.zip)
+A false split is a single pulse fitted with two or more components. Pair recovery requires a distinct fitted arrival within the smaller of two bins and 45% of the separation of each true arrival. All assigned injections count. The Catalog 2 rows use identical data with different timing models.
+
+On measured grids the new default prevented 85 false splits. It lost 14 previously recovered pairs and recovered two the earlier rule missed. In paired resampling by noise background, false splits fell by 32.7 percentage points (95% interval 27.3 to 38.5) and pair recovery fell by 2.3 points (1.0 to 3.8). With one fewer recovery, 85 of 520 would fall below 16.5%. The same injections were used to choose the weight, so the rates describe this calibration sample. A real burst can still contain a weak neighbor that either rule misses.
+
+The earlier rule is available with `--unpenalized-refinement`. It reproduced the v0.2.0 injection endpoint counts in both Catalog 2 timing sets. [Input generation and original timing comparison](data/v0.2.0-timing-injections.zip)
 
 ## Channel timing
 
