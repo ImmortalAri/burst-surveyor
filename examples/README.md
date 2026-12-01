@@ -18,6 +18,15 @@ burstsurveyor route-rescue synthetic-fit examples/route-rescue-crowded.npz synth
 burstsurveyor verify synthetic-fit --route-rescue synthetic-rescue
 ```
 
-The routed result is a `candidate` with six distinct fitted peaks. Weighted squared error falls by about **6.16%** over the full window and by **5.32%** and **4.99%** on the two held-out channel sets under the primary weights. Both held-out checks also improve under the alternate weights. The [generator](make_route_rescue_example.py) can recreate the example in a new file.
+The routed result is a `candidate` with six distinct fitted peaks. Weighted squared error falls by about **6.16%** over the full window and by **5.32%** and **4.99%** on the two held-out channel sets under the primary weights. Both held-out checks also improve under the alternate weights. [Compare the observation, fits and residuals](https://immortalari.github.io/burst-surveyor/rescue.html). The [generator](make_route_rescue_example.py) can recreate the example in a new file.
 
-![Observed band-averaged profile with the five-component default fit and the six-component refit. The lower panel shows the two early peaks.](route-rescue-crowded-fit.png)
+![Simulated spectrum, five-component default fit, six-component refit, and both residuals on the same scale.](route-rescue-crowded-fit.png)
+
+## Regenerate the figures
+
+Run the rescue commands above from the repository root, then fit the two-pulse observation and render both examples from the verified outputs.
+
+```sh
+burstsurveyor fit examples/two-pulse.npz two-pulse-figures --workers 1
+python examples/render_synthetic_examples.py two-pulse-figures synthetic-fit synthetic-rescue
+```

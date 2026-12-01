@@ -2,7 +2,7 @@ include README.md CITATION.cff LICENSE constraints.txt
 include vendor/*.whl vendor/*.json vendor/*.txt vendor/*.md vendor/verify.py
 recursive-include src/burstsurveyor *.json
 recursive-include examples *.npz *.json *.png
-include examples/README.md examples/make_route_rescue_example.py
+include examples/README.md examples/make_route_rescue_example.py examples/render_synthetic_examples.py
 recursive-include docs *.md *.html *.css *.js *.png
 recursive-exclude docs/data *.zip
 recursive-include tests *.py

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synthetic crowded-pulse rescue | burst surveyor</title>
+<link rel="stylesheet" href="fit-viewer.css">
+<script src="fit-viewer.js" defer></script>
+</head>
+<body>
+<nav aria-label="Example navigation">
+  <a class="site-name" href="./">burst surveyor</a>
+  <a href="two-pulse.html">Two-pulse fit</a>
+  <a href="rescue.html" aria-current="page">Crowded-pulse rescue</a>
+</nav>
+<main>
+<h1>Synthetic crowded-pulse rescue</h1>
+<p class="intro">The default fit blends two weak, early peaks in a six-pulse simulation. Compare its profile, spectrum, and residual with the joint refit proposed by <code>route-rescue</code>.</p>
+<section data-fit-viewer aria-label="Crowded-pulse rescue stages">
+<figure id="stage-0" data-stage="Observation">
+  <img src="figures/route-rescue-views/observation.png" width="1080" height="600" alt="Simulated profile and dynamic spectrum. Two small early peaks are followed by a third weak peak and three much brighter pulses.">
+  <figcaption>The input contains six simulated pulses in Gaussian noise. The difficult pair is near <strong>21.5 ms</strong> and <strong>25.5 ms</strong>, well below the brightest pulse.</figcaption>
+</figure>
+<figure id="stage-1" data-stage="Default fit">
+  <img src="figures/route-rescue-views/default-model.png" width="1080" height="600" alt="The five-component model shows one broad feature where the first two weak pulses overlap.">
+  <figcaption>The default fit uses <strong>five components</strong>. One broad component represents both early peaks.</figcaption>
+</figure>
+<figure id="stage-2" data-stage="Default residual">
+  <img src="figures/route-rescue-views/default-residual.png" width="1080" height="600" alt="The default residual shows structure near the early blended peaks.">
+  <figcaption>Subtracting the default fit leaves structure near the early peaks. The rescue router uses the residual and the observed peaks to decide to try a joint refit.</figcaption>
+</figure>
+<figure id="stage-3" data-stage="Joint refit">
+  <img src="figures/route-rescue-views/refit-model.png" width="1080" height="600" alt="The six-component joint refit places separate peaks at the two early arrivals.">
+  <figcaption>The joint refit uses <strong>six components</strong> and resolves the first two peaks separately. The command saves this fit as a rescue candidate.</figcaption>
+</figure>
+<figure id="stage-4" data-stage="Refit residual">
+  <img src="figures/route-rescue-views/refit-residual.png" width="1080" height="600" alt="The residual after the joint refit shows weaker structure near both early arrivals.">
+  <figcaption>The primary noise-weighted squared error falls by <strong>6.16%</strong> over the full window and by <strong>5.32%</strong> and <strong>4.99%</strong> on the two held-out channel sets. Both held-out checks also improve under the alternate noise weights.</figcaption>
+</figure>
+</section>
+</main>
+</body>
+</html>

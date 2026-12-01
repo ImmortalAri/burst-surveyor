@@ -3,35 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Two-pulse example | burst surveyor</title>
+<title>Synthetic two-pulse fit | burst surveyor</title>
 <link rel="stylesheet" href="fit-viewer.css">
 <script src="fit-viewer.js" defer></script>
 </head>
 <body>
-<nav aria-label="Examples"><a href="https://github.com/immortalari/burst-surveyor#how-the-fit-works">burst surveyor README</a></nav>
+<nav aria-label="Example navigation">
+  <a class="site-name" href="./">burst surveyor</a>
+  <a href="two-pulse.html" aria-current="page">Two-pulse fit</a>
+  <a href="rescue.html">Crowded-pulse rescue</a>
+</nav>
 <main>
-<h1>Two-pulse example</h1>
-<p>The initial search found both peaks, one in the full band and one in the lower half. The tabs show a single-pulse trial and the selected two-pulse fit on the same intensity scale.</p>
+<h1>Synthetic two-pulse fit</h1>
+<p class="intro">The initial search finds a bright pulse across the band and a weaker pulse in the lower half. Each stage shows the band-averaged profile above the dynamic spectrum, on common scales.</p>
+<section data-fit-viewer aria-label="Two-pulse fitting stages">
 <figure id="stage-0" data-stage="Observation">
-  <img src="figures/two-pulse-views/observation.png" width="1064" height="378" alt="The bright pulse is centred at 24.5 ms. The later pulse at 36.5 ms is strongest near 490 MHz.">
-  <figcaption>The bright pulse is centred at 24.5 ms. The later pulse at 36.5 ms is strongest near 490 MHz.</figcaption>
+  <img src="figures/two-pulse-views/observation.png" width="1080" height="600" alt="The bright pulse is centred at 24.5 ms. The later pulse at 36.5 ms is strongest near 490 MHz.">
+  <figcaption>The simulated observation contains a bright pulse near <strong>24.5 ms</strong> and a weaker pulse near <strong>36.5 ms</strong>. The second pulse is strongest near 490 MHz.</figcaption>
 </figure>
-<figure id="stage-1" data-stage="One-component fit">
-  <img src="figures/two-pulse-views/one-component.png" width="1064" height="378" alt="A single scattered component fits the brighter pulse. Its gain is 5417.72.">
-  <figcaption>A single scattered component fits the brighter pulse. Its gain is 5417.72.</figcaption>
+<figure id="stage-1" data-stage="One-component trial">
+  <img src="figures/two-pulse-views/one-component.png" width="1080" height="600" alt="A single scattered component around the brighter pulse.">
+  <figcaption>The single-component trial fits the brighter pulse with a scattering tail. Its gain, the reduction in noise-weighted squared error, is <strong>5,417.72</strong>.</figcaption>
 </figure>
 <figure id="stage-2" data-stage="One-component residual">
-  <img src="figures/two-pulse-views/one-component-residual.png" width="1064" height="378" alt="Subtracting that model leaves the later pulse visible near 36.5 ms and 490 MHz.">
-  <figcaption>Subtracting that model leaves the later pulse visible near 36.5 ms and 490 MHz.</figcaption>
+  <img src="figures/two-pulse-views/one-component-residual.png" width="1080" height="600" alt="The one-component residual contains a localized patch at 36.5 ms and 490 MHz.">
+  <figcaption>Subtracting the model from the simulated observation leaves a positive residual near <strong>36.5 ms and 490 MHz</strong>. This is the weaker pulse.</figcaption>
 </figure>
-<figure id="stage-3" data-stage="Two-component fit">
-  <img src="figures/two-pulse-views/two-components.png" width="1064" height="378" alt="The selected model has two Gaussian components without scattering. Their fitted arrival times at 600 MHz are 24.49 and 36.58 ms.">
-  <figcaption>The selected model has two Gaussian components without scattering. Their fitted arrival times at 600 MHz are 24.49 and 36.58 ms.</figcaption>
+<figure id="stage-3" data-stage="Selected fit">
+  <img src="figures/two-pulse-views/two-components.png" width="1080" height="600" alt="The selected model has two Gaussian components, with the second concentrated at lower frequencies.">
+  <figcaption>The search selects two Gaussian components without scattering. This trial gains <strong>7,085.52</strong>, compared with 7,085.45 with scattering. The refined arrivals at 600 MHz are <strong>24.49 ms</strong> and <strong>36.58 ms</strong>.</figcaption>
 </figure>
-<figure id="stage-4" data-stage="Two-component residual">
-  <img src="figures/two-pulse-views/two-component-residual.png" width="1064" height="378" alt="Subtracting the two-component fit removes most of the emission at the second peak.">
+<figure id="stage-4" data-stage="Selected residual">
+  <img src="figures/two-pulse-views/two-component-residual.png" width="1080" height="600" alt="The selected-fit residual has no comparably bright patch at the second pulse location.">
   <figcaption>Subtracting the two-component fit removes most of the emission at the second peak.</figcaption>
 </figure>
+</section>
 </main>
 </body>
 </html>

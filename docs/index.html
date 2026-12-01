@@ -7,10 +7,29 @@
 <link rel="stylesheet" href="fit-viewer.css">
 </head>
 <body>
+<nav aria-label="Site navigation">
+  <a class="site-name" href="./" aria-current="page">burst surveyor</a>
+  <a href="https://github.com/immortalari/burst-surveyor">GitHub</a>
+</nav>
 <main>
-<h1>burst surveyor</h1>
-<p>Compare the observed profile, fitted models and residuals for the bundled synthetic two-pulse observation.</p>
-<p><a href="two-pulse.html">Open the two-pulse fit viewer</a></p>
+<h1>Synthetic fit examples</h1>
+<p class="intro">Step through the simulated observations, fitted models, and residuals to see how burst surveyor chooses a reconstruction.</p>
+<div class="example-grid">
+  <a class="example" href="two-pulse.html" aria-labelledby="two-pulse-title">
+    <img src="figures/two-pulse-views/observation.png" width="1080" height="600" alt="">
+    <div class="example-text">
+      <h2 id="two-pulse-title">Two-pulse fit</h2>
+      <p>Compare a single scattered pulse with the selected two-component fit and see which signal remains in each residual.</p>
+    </div>
+  </a>
+  <a class="example" href="rescue.html" aria-labelledby="rescue-title">
+    <img src="figures/route-rescue-views/observation.png" width="1080" height="600" alt="">
+    <div class="example-text">
+      <h2 id="rescue-title">Crowded-pulse rescue</h2>
+      <p>See where a five-component fit blends two simulated peaks and how a targeted joint refit separates them.</p>
+    </div>
+  </a>
+</div>
 </main>
 </body>
 </html>
