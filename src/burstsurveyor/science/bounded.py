@@ -113,6 +113,12 @@ def refine(d, rows, incumbent, residual, *, source_sha256, residual_pair=None):
     stages["spectral"] = stage(selected)
     receipt["spectral_review"] = spectral_review
     receipt["spectral_seconds"] = time.monotonic() - spectral_start
+    if penalized and not periodic and selected["n"] > 1:
+        from .temporal_selection import reduce_pulses
+        temporal_start = time.monotonic()
+        selected, receipt["temporal_selection"] = reduce_pulses(d, rows, selected)
+        receipt["temporal_selection"]["seconds"] = time.monotonic() - temporal_start
+        stages["temporal"] = stage(selected)
     receipt["elapsed_seconds"] = time.monotonic() - started
     receipt["selected_gain"] = selected["gain"]
     receipt["selected_rms_gain"] = selected["rms_gain"]

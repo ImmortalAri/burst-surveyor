@@ -497,7 +497,7 @@ def _summary(directory, manifest):
                 "scatter": selected.get("scatter"),
                 "gain": score.get("stored_gain"),
                 "rms_gain": score.get("stored_rms_gain"),
-                "residual_peak": first.get("residual_peak"),
+                "residual_peak": native.get("residual_peak", first.get("residual_peak")),
                 "primary_seconds": first["elapsed_seconds"],
                 "export_seconds": native["elapsed_seconds"],
                 "primary_receipt": src.relative_to(directory).as_posix(),

@@ -282,7 +282,8 @@ def _publish(path, arrays):
             Path(tmp_name).unlink(missing_ok=True)
 
 
-def finalize(data, selected, prediction_path, *, pulse_fn, source_sha256, export_backend="fitburst"):
+def finalize(data, selected, prediction_path, *, pulse_fn, source_sha256, export_backend="fitburst",
+             simplification_parent=None):
     """Finalize one winner on identical pixels and weights.
 
     Return a JSON-safe receipt. A refused or unresolved result publishes nothing.
@@ -508,6 +509,17 @@ def finalize(data, selected, prediction_path, *, pulse_fn, source_sha256, export
             reasons=[type(exc).__name__ + ": " + str(exc)],
             elapsed_s=time.perf_counter() - start,
         )
+    if simplification_parent is not None:
+        from .pulse_coverage import assess_pixels, residual_degradation
+        coverage = assess_pixels(data, prediction)
+        residual = residual_degradation(data, simplification_parent, prediction)
+        retained = data.c["temporal_selection"]["retained_gain"]
+        gains_pass = all(score["stored_" + k] >= retained * simplification_parent[k]
+                         for k in ("gain", "rms_gain"))
+        receipt["temporal_guard"] = dict(coverage=coverage, residual=residual, gains_pass=gains_pass)
+        if not (coverage["passed"] and residual["passed"] and gains_pass):
+            return receipt | dict(reasons=["Reduced reconstruction failed its native pulse check"],
+                                  elapsed_s=time.perf_counter() - start)
     mask = np.zeros(len(data.e.raw), dtype=bool)
     mask[data.indices] = True
     arrays = dict(

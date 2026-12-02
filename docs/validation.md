@@ -11,7 +11,7 @@ burst surveyor v0.2.0 and v0.1.1 reconstructed the same 4,455 of 4,464 CHIME/FRB
 
 Whole-window gain is the fraction of noise-weighted squared error removed relative to a constant intensity per channel. The 90% threshold applies only to positive catalog gains. On-pulse error uses the same weights within the saved v0.1.1 on-pulse mask. The median includes all 4,386 bursts with on-pulse bins.
 
-### Effect of the calibrated default on Catalog 2
+### Effect of the v0.5.0 default on Catalog 2
 
 We reran 48 observations drawn from the 256-event timing sample. Both rules used the measured channel times. Each retained at least 90% of the published catalog gain in all 48. Both were within 0.1 percentage point of the catalog gain in 47. The calibrated default used 89 components in total, down from 98. Nine bursts lost one component each. Three fits dropped scattering.
 
@@ -21,11 +21,17 @@ On identical pixels, the median change in weighted residual error was zero. The 
 
 Whole-window gains agreed within 0.1 percentage point for 4,350 of 4,445 v0.2.0 fits (97.9%). Of those fits, 3,093 (71.1%) used a different component count from the catalog.
 
-### Refinement on known-pulse injections
+### Backward pulse selection
+
+The regression fixtures include a simulated Gaussian pulse and a separated pair with structured spectra. The default reduces both to their injected counts and recovers each arrival within half a time sample. A separate blended-pair test checks two arrivals separated by 4.5 time samples. [Count and export regressions](../tests/test_temporal_selection.py) · [Blended-pair regression](../tests/test_bounded_refinement.py)
+
+On 100 fresh injections with 48 channels and 1 ms time bins, exact counts rose from 59/100 in v0.5.2 to 78/100. For singles the change was 20/40 to 34/40, for well-separated pairs 13/20 to 19/20, and for triples 5/12 to 9/12. The weakest cases were pairs with a fainter second pulse 3.2–6.1 bins after the first. Exact counts fell from 21/28 to 16/28 for those pairs, and both arrivals were located in 11/28 with the new rule versus 16/28 with v0.5.2. Arrival matching required a distinct fitted term within the smaller of two bins and 45% of the injected separation. These rates describe this simulation mix.
+
+### v0.5.0 refinement on known-pulse injections
 
 The bounded default in v0.5.0 requires each increase in complexity to improve on the simpler fit selected so far. We tested four penalty weights on the same observations. On measured Catalog 2 grids, the goal was to split at most 12% of injected singles and recover both arrivals in at least 16.5% of weak pairs. Only weight 1.5 met both targets. Each row below uses 130 observed noise backgrounds, 260 injected singles and 520 weak pairs.
 
-| Noise and fit grid | Singles split, earlier rule | Singles split, new default | Weak pairs recovered, earlier rule | Weak pairs recovered, new default |
+| Noise and fit grid | Singles split, earlier rule | Singles split, v0.5.0 | Weak pairs recovered, earlier rule | Weak pairs recovered, v0.5.0 |
 | --- | ---: | ---: | ---: | ---: |
 | Catalog 2, measured channel times | 108 (41.5%) | **23 (8.8%)** | 98 (18.8%) | **86 (16.5%)** |
 | Catalog 2, shared grid | 112 (43.1%) | 25 (9.6%) | 100 (19.2%) | 82 (15.8%) |

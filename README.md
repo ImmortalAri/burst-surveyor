@@ -24,7 +24,7 @@ The fit recovers two components near 24.5 and 36.5 ms and selects zero scatterin
 
 ## How the fit works
 
-For a burst, the search averages usable frequency channels over the full band, halves and quarters. It looks for peaks at several smoothing widths. Their positions and widths supply starting estimates for Gaussian components, which are fitted jointly to the dynamic spectrum. The search tests models with and without a scattering tail and checks the residuals for missed emission. It scores each candidate by the reduction in noise-weighted squared error on the original grid and favors simpler fits when scores are close.
+For a burst, the search looks for peaks in full-band and sub-band profiles and jointly fits Gaussian pulses to the dynamic spectrum, with and without a scattering tail. When the fit uses several components, the default also tries merging nearby terms and dropping weak ones. It chooses the smallest tested model that preserves the observed peaks, retains enough reconstruction gain and predicts the pulse shape on held-out time samples. Separate arrivals supported across frequency channels are protected.
 
 The [methods walkthrough](docs/methods.md) explains the starting guesses, scoring and stopping rules. The [selection guide](docs/selection.md) covers each fitting mode, and the [validation results](docs/validation.md) use public CHIME/FRB Catalog 2 intensity data.
 

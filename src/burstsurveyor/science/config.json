@@ -61,5 +61,17 @@
   "refinement_fraction": 0.001,
   "refinement_overlap_width": 0.5,
   "refinement_overlap_tail": 0.25,
-  "refinement_overlap_multiplier": 2.0
+  "refinement_overlap_multiplier": 2.0,
+  "temporal_selection": {
+    "spectral_pool_channels": 16,
+    "fold_snr": 2.5,
+    "joint_snr": 5.0,
+    "retained_gain": 0.9,
+    "standard_errors": 2.0,
+    "partial_pair_standard_errors": 1.0,
+    "validation_floor": 4.0,
+    "iterations": 12,
+    "max_evaluations": 450,
+    "max_native_work": 160000000
+  }
 }

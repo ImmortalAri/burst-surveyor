@@ -338,6 +338,8 @@ def export_event(path, primary, prediction_path, scratch_directory, *, exporter=
             raise ValueError(
                 "The raw bytes or acquisition grid differ from the primary fit"
             )
+        selection = (primary.get("bounded_review") or {}).get("temporal_selection", {})
+        parent = selection.get("parent") if primary.get("mode") == "bounded" else None
         row = finalize(
             data,
             primary["selected"],
@@ -345,7 +347,16 @@ def export_event(path, primary, prediction_path, scratch_directory, *, exporter=
             pulse_fn=pulse,
             source_sha256=source["source_sha256"],
             export_backend=backend,
+            **({"simplification_parent": parent} if parent is not None else {}),
         )
+        if parent is not None and row["status"] != "provisional":
+            # The rejected reduction has published no pixels; replay the original geometry.
+            rejected = dict(count=primary["selected"]["n"], reasons=row["reasons"], guard=row.get("temporal_guard"))
+            row = finalize(data, parent, prediction_path, pulse_fn=pulse,
+                           source_sha256=source["source_sha256"], export_backend=backend)
+            row["rejected_reduction"] = rejected
+            pos, neg = data.scan(data.group_parts(np.asarray(parent["x"]), parent["n"], parent["scatter"]))
+            row["residual_peak"] = max(pos.score if pos else 0, neg.score if neg else 0)
         if primary.get('mode') in {'combined','pulsar'} and row.get('status')=='provisional':
             from .pulse_coverage import assess_pixels,residual_degradation
             with np.load(prediction_path,allow_pickle=False) as archive:

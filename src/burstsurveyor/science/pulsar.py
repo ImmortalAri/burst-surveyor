@@ -9,7 +9,7 @@ import numpy as np
 
 from .engine import Limit, optimizer
 from .objective import score
-from .proposals import choose_single_ceiling, parameter_key
+from .proposals import choose_single_ceiling, merge_closest as _merge, parameter_key
 from .pulse_coverage import catalogue, assess, residual_degradation
 
 VERSION = 'pulsar-circular-2'
@@ -32,25 +32,6 @@ def _tail_seed(row,tau):
     sigma=np.exp(x[2:5*n:5]);x[1:5*n:5]-=tau
     x[2:5*n:5]=.5*np.log(np.maximum(.065**2,sigma*sigma-tau*tau))
     return dict(n=n,scatter=True,x=np.r_[x,np.log(tau)].tolist(),name='tail_seed')
-
-
-def _merge(row, period=None):
-    """Nominate one fewer shape term; fitting and coverage decide its adequacy."""
-    n=row['n'];x=np.asarray(row['x'],float);parts=x[:5*n].reshape(n,5).copy()
-    if n<2:raise ValueError('Cannot merge a single component')
-    distance=np.full((n,n),np.inf)
-    for i in range(n):
-        for j in range(i+1,n):
-            delta=parts[j,1]-parts[i,1]
-            if period is not None:delta=(delta+period/2)%period-period/2
-            distance[i,j]=abs(delta)/max(.065,np.hypot(np.exp(parts[i,2]),np.exp(parts[j,2])))
-    i,j=np.unravel_index(np.argmin(distance),distance.shape)
-    if period is not None:parts[j,1]=parts[i,1]+(parts[j,1]-parts[i,1]+period/2)%period-period/2
-    loga=np.logaddexp(parts[i,0],parts[j,0]);w=np.exp(parts[[i,j],0]-loga)
-    mu=float(w@parts[[i,j],1]);variance=float(w@(np.exp(2*parts[[i,j],2])+(parts[[i,j],1]-mu)**2))
-    merged=w@parts[[i,j]];merged[:3]=[loga,mu,.5*np.log(variance)]
-    parts[i]=merged;parts=np.delete(parts,j,axis=0)
-    return dict(n=n-1,scatter=row['scatter'],x=np.r_[parts.ravel(),x[5*n:]].tolist(),name='merge_seed')
 
 
 def _run(d,seed,name,deadline,*,native=False,iterations=None,fixed_tau=None):
