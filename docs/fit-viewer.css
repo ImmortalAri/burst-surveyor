@@ -89,8 +89,9 @@ strong { color: #211d43; }
   header { justify-content: space-between; font-size: .9rem; }
   h1 { order: 1; flex-basis: 100%; margin-top: .55rem; }
   [role="tab"] { flex: 1 0 50%; padding-inline: .25rem; font-size: .93rem; }
+  main > [role="tablist"] > :first-child { flex-basis: 100%; }
   section [role="tab"] { flex-basis: auto; font-size: .86rem; }
-  #two-pulse [role="tab"] { flex: 1 0 33%; }
+  #knife-edge [role="tab"], #two-pulse [role="tab"] { flex: 1 0 33%; }
   figure { margin-inline: -.5rem; }
   section [role="tablist"] { margin-inline: -.5rem; }
   figcaption { padding: .7rem; font-size: .93rem; }

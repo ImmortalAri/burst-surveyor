@@ -14,12 +14,36 @@
   <a href="#reproduce">Reproduce the fits</a>
 </header>
 <main>
+  <section id="knife-edge" data-fit-viewer>
+    <h2>Faint shoulder</h2>
+    <p>Five scattered pulses range from a narrow spike to a hump eight times as wide. Watch the shoulder near 15 ms as you switch between fits.</p>
+    <figure id="knife-edge-observation" data-stage="Observation">
+      <img src="figures/knife-edge-views/observation.png" width="1440" height="800" alt="The observed profile and two fits above a noisy spectrum. The dotted trial misses a shoulder just before the broad peak.">
+      <figcaption><strong>Same data, two fits.</strong> The dotted four-component trial rises straight through the shoulder. The dashed orange five-component fit follows the bump. Look for its faint patch near 704 MHz.</figcaption>
+    </figure>
+    <figure id="knife-edge-truth" data-stage="Injection">
+      <img src="figures/knife-edge-views/truth.png" width="1440" height="800" alt="The injected and fitted profiles nearly coincide. A short high-frequency pulse overlaps a broad pulse centred lower in the band.">
+      <figcaption><strong>Injected signal.</strong> The 15.50 ms pulse has a Gaussian width of 0.62 ms. Its neighbour at 19.50 ms is 2.62 ms wide. Both times refer to 600 MHz before scattering.</figcaption>
+    </figure>
+    <figure id="knife-edge-fit" data-stage="Fit">
+      <img src="figures/knife-edge-views/fit.png" width="1440" height="800" alt="Five shaded components add up to the orange fit. The narrow shoulder and broad central peak overlap.">
+      <figcaption><strong>Five components.</strong> The shaded curves add up to the dashed fit. The two overlapping pulses land at 15.54 and 19.51 ms. All five centres fall within 0.04 ms of their injections, though the optimizer reached its iteration limit.</figcaption>
+    </figure>
+    <figure id="knife-edge-residual" data-stage="Residual">
+      <img src="figures/knife-edge-views/residual.png" width="1440" height="800" alt="The residual profile fluctuates around zero above a noise-like residual spectrum.">
+      <figcaption><strong>Residual.</strong> The five-component fit leaves little structure near 704 MHz. Select “1.6% fainter” to see what happens when just that pulse weakens.</figcaption>
+    </figure>
+    <figure id="knife-edge-detail" data-stage="1.6% fainter">
+      <img src="figures/knife-edge-views/detail.png" width="1440" height="800" alt="Separate fits to two almost identical pulses. The fainter version leaves a bright residual at 15 ms and 700 MHz.">
+      <figcaption><strong>Same noise, different count.</strong> Both panels show 650–750 MHz. Reducing the injected shoulder height from 6.10 to 6.00 changes the selected count from five to four. The missed pulse lights up the residual on the right.</figcaption>
+    </figure>
+  </section>
   <section id="drifting-train" data-fit-viewer>
     <h2>Drifting train</h2>
     <p>Five pulses drift from 741 to 452 MHz. Scattering stretches the later pulses into overlapping tails.</p>
     <figure id="drifting-train-observation" data-stage="Observation">
       <img src="figures/drifting-train-views/observation.png" width="1440" height="800" alt="A descending sequence of bright patches in a noisy dynamic spectrum, with its pulse profile above.">
-      <figcaption><strong>Observation.</strong> The upper trace averages over frequency. Follow the five peaks in the spectrum below to see how the emission moves down the band.</figcaption>
+      <figcaption><strong>Observation.</strong> The dark steps and dashed orange fit show the frequency averages. Follow the five peaks in the spectrum below to see how the emission moves down the band.</figcaption>
     </figure>
     <figure id="drifting-train-truth" data-stage="Injection">
       <img src="figures/drifting-train-views/truth.png" width="1440" height="800" alt="Noiseless subbursts with progressively longer tails at lower frequencies.">
@@ -104,7 +128,7 @@
   </section>
   <section id="reproduce">
     <h2>Reproduce the fits</h2>
-    <p>The upper trace is the inverse-variance weighted channel mean. Full-window views of each event share one viridis scale. The crowded example uses an inverse hyperbolic sine stretch to show the faint precursors. These selected simulations illustrate the fits. See the <a href="https://github.com/ImmortalAri/burst-surveyor/blob/main/docs/validation.md">validation study</a> for recovery rates.</p>
+    <p>Profiles show inverse-variance weighted channel means. Dark steps show observations, dashed orange lines show fits and shaded curves show individual fitted components. Full-window views of each event share one viridis scale. The crowded example uses an inverse hyperbolic sine stretch to show the faint precursors. These selected simulations illustrate the fits. See the <a href="https://github.com/ImmortalAri/burst-surveyor/blob/main/docs/validation.md">validation study</a> for recovery rates.</p>
     <p><a href="https://github.com/ImmortalAri/burst-surveyor#readme">Install Burst Surveyor</a> from the checkout. Run these commands at the repository root with fresh output directories. The renderer replaces the corresponding figures.</p>
     <pre><code>burstsurveyor fit examples/events gallery-run --workers 1
 burstsurveyor verify gallery-run

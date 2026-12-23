@@ -34,7 +34,22 @@ CROWDED = (
     (59.5, 1.125, [(11, 455, 70)]),
 )
 
+
+def knife_edge(height):
+    """Change just the narrow shoulder, keeping the same noise and baselines."""
+    pulses = (
+        (8.75, .32, [(18, 713, 64)]),
+        (15.5, .62, [(height, 704, 40)]),
+        (19.5, 2.62, [(4.6, 600, 93)]),
+        (29.5, .66, [(13, 479, 46)]),
+        (39., 1.43, [(6, 675, 73)]),
+    )
+    return dict(pulses=pulses, dm=.28, tau=1.15, seed=427)
+
+
 CASES = {
+    "knife-edge": knife_edge(6.1),
+    "knife-edge-faint": knife_edge(6.0),
     "drifting-train": dict(pulses=TRAIN, dm=.23, tau=1.45, seed=503),
     "patchy-burst": dict(pulses=PATCHY, dm=-.26, tau=0., seed=809),
     "crowded": dict(pulses=CROWDED, dm=0., tau=0., seed=1170, channels=96,
@@ -78,5 +93,5 @@ def generate(destination):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("destination", type=Path, help="fresh directory for the three NPZ files")
+    parser.add_argument("destination", type=Path, help="fresh directory for the gallery NPZ files")
     generate(parser.parse_args().destination)

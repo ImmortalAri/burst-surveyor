@@ -24,7 +24,15 @@ class GalleryTests(unittest.TestCase):
                 self.assertEqual(set(saved.files), {"metadata", "data_full"})
                 np.testing.assert_allclose(saved["data_full"], raw, rtol=1e-6, atol=1e-6)
 
-    def test_default_fits_and_the_unresolved_pair(self):
+    def test_only_the_shoulder_changes(self):
+        bright, _, signal = simulate(**CASES["knife-edge"])
+        faint, _, weaker = simulate(**CASES["knife-edge-faint"])
+        case = CASES["knife-edge"]
+        _, _, shoulder = simulate(**{**case, "pulses": case["pulses"][1:2]})
+        np.testing.assert_allclose(signal - weaker, shoulder / 61, atol=1e-12)
+        np.testing.assert_allclose(bright - faint, shoulder / 61, atol=1e-6)
+
+    def test_default_fits_and_unresolved_pulses(self):
         with TemporaryDirectory() as tmp:
             run = Path(tmp) / "run"
             fit(EVENTS, run, workers=1)
@@ -38,6 +46,20 @@ class GalleryTests(unittest.TestCase):
                     params = read(run / event["native_receipt"])["fitburst_parameters"]
                     centers = np.sort(params["arrival_time"]) * 1000
                     truth = [pulse[0] for pulse in case["pulses"]]
+                    if name == "knife-edge-faint":
+                        # The broad term moves earlier and the 15.5 ms pulse is lost.
+                        self.assertEqual(len(centers), 4)
+                        self.assertGreater(np.min(abs(centers - truth[1])), 3)
+                        self.assertGreater(event["residual_peak"], 6)
+                        np.testing.assert_allclose(centers, [8.84, 19.11, 29.34, 39.06], atol=.15)
+                        continue
+                    if name == "knife-edge":
+                        self.assertLess(event["residual_peak"], 3)
+                        trials = read(run / event["primary_receipt"])["trials"]
+                        four = max((t for t in trials if t["n"] == 4), key=lambda t: t["gain"])
+                        self.assertLess(four["gain"], event["gain"])
+                        np.testing.assert_allclose(np.sort(params["burst_width"]) * 1000,
+                                                   [.32, .62, .66, 1.43, 2.62], atol=.08)
                     if name == "crowded":
                         # One broad term straddles the two early arrivals.
                         self.assertLess(truth[0], centers[0])

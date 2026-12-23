@@ -4,6 +4,28 @@
 
 These are selected illustrations. For recovery rates and failure modes across noise draws, see the [validation study](../docs/validation.md). All times in the tables are Gaussian centres at 600 MHz, before scattering. Maxima in a frequency average can occur later.
 
+## A shoulder on a broad pulse
+
+[Original observation](events/knife-edge.npz) · [Fainter observation](events/knife-edge-faint.npz) · [Compare both fits](https://immortalari.github.io/burst-surveyor/#knife-edge-detail)
+
+A sharp spike precedes a narrow pulse on the leading edge of a much broader one. The pulse at 479 MHz has a long scattering tail that runs into the last peak. The injected residual dispersion measure is +0.280 pc cm⁻³ and the scattering time is 1.15 ms at 600 MHz.
+
+| Spectral peak (MHz) | Injected centre (ms) | Fitted centre (ms) | Injected σ (ms) | Fitted σ (ms) |
+| ---: | ---: | ---: | ---: | ---: |
+| 713 | 8.75 | 8.76 | 0.32 | 0.34 |
+| 704 | 15.50 | 15.54 | 0.62 | 0.63 |
+| 600 | 19.50 | 19.51 | 2.62 | 2.62 |
+| 479 | 29.50 | 29.49 | 0.66 | 0.66 |
+| 675 | 39.00 | 39.01 | 1.43 | 1.43 |
+
+![The observed profile, a four-component trial and the selected five-component fit. The shaded components overlap at the shoulder and again at late times.](knife-edge-fit.png)
+
+The dotted line shows the highest-gain four-component trial saved for this same observation. It puts a broad peak at 19.10 ms. The selected fit adds a narrow component at 15.54 ms and moves the broad one to 19.51 ms. It reaches the iteration limit, so `review` flags it as `budget_limited`.
+
+For the second observation we reduced only the unscattered height of the 704 MHz pulse from 6.10 to 6.00. Both use seed 427 for identical noise and channel offsets. The five-component trial still improves both scores, but the improvement under the alternate noise weights falls below the [selection threshold](../docs/methods.md). The [four-component fit](knife-edge-faint-fit.png) leaves a `residual_peak` of 7.10, up from 1.87. These numbers apply to this selected pair.
+
+![Zoom from 11 to 25 ms. In the 650–750 MHz band the missed pulse appears in the residual on the right.](../docs/figures/knife-edge-views/detail.png)
+
 ## Five drifting subbursts
 
 [Observation](events/drifting-train.npz) · [Compare the fit and injection](https://immortalari.github.io/burst-surveyor/#drifting-train-fit)
@@ -62,9 +84,11 @@ burstsurveyor review gallery-run --sample-clean 2
 python examples/render_synthetic_examples.py gallery-run
 ```
 
-[The generator](make_bursts.py) integrates Gaussian or exponentially modified Gaussian profiles over each sample using SciPy. It adds seeded Gaussian noise. The drifting and patchy cases also include a random constant in each channel. The three inputs contain only the noisy intensity array and grid metadata. To regenerate them separately, run `python examples/make_bursts.py fresh-inputs`.
+[The generator](make_bursts.py) integrates Gaussian or exponentially modified Gaussian profiles over each sample using SciPy. It adds seeded Gaussian noise. All cases except the crowded burst include a random constant in each channel. The five inputs contain only the noisy intensity array and grid metadata. To regenerate them separately, run `python examples/make_bursts.py fresh-inputs`.
 
-The upper trace is the inverse-variance weighted channel mean. The observation uses the fitted baseline per channel. The residual is the observation minus the saved signal. Each event shares a viridis colour scale across its full-window panels. The crowded example uses an inverse hyperbolic sine stretch to keep the precursors visible. The overview enlarges the residual profile vertically. The 17–29 ms close-up uses its own linear residual scale.
+The dark steps show the inverse-variance weighted channel mean after subtraction of the fitted channel baselines. The dashed orange curve shows the fit on the same time bins. The shaded curves in the overviews and fit tabs show individual components of the default internal model. The renderer checks their sum against the saved prediction. The residual is the observation minus the selected signal. The purple strip in each overview uses its own vertical scale.
+
+Each event shares a viridis scale across its full-window spectra. The crowded example uses an inverse hyperbolic sine stretch to keep the precursors visible. Its 17–29 ms close-up has its own linear residual scale. The two shoulder close-ups share a single linear residual scale and show only 650–750 MHz in both the profiles and the spectra.
 
 ## Two-pulse installation check
 
