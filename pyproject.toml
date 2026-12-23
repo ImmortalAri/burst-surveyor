@@ -47,3 +47,6 @@ burstsurveyor = ["science/*.json", "data/*.json"]
 
 [tool.setuptools.data-files]
 "share/burst-surveyor/docs" = ["docs/*.md"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

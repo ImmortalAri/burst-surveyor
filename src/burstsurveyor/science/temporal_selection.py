@@ -11,6 +11,7 @@ from .engine import Limit, optimizer
 from .amplitudes import nonnegative_scales
 from .objective import score
 from .native import reduction_guard
+from .pulse_coverage import _blocked, _folds
 from .proposals import merge_closest, parameter_key, unscattered_seed
 from .scintillation import Objective, optimize, shapes
 
@@ -34,24 +35,6 @@ def _charge(data, work):
     if data.e.budget["native_work"] + work > data.c["max_native_work"]:
         raise Limit("temporal comparison work limit")
     data.e.budget["native_work"] += work
-
-
-def _blocked(data):
-    # Keep interleaving when no native lag-one dependence is apparent.
-    # Two white-noise scales are a switch for the fold layout only.
-    pairs = np.count_nonzero(np.diff(data.indices)==1) * np.count_nonzero(data.noise_time)
-    return bool(data.rho_channel * np.sqrt(pairs) > 2)
-
-
-def _folds(band, blocked):
-    """Use balanced blocks to reduce leakage between neighboring channels."""
-    if not blocked or len(band) < 8:
-        return band[::2], band[1::2]
-    # Short end blocks keep a linear spectral slope represented in both folds.
-    blocks = max(1, round(len(band)/8))
-    phase = (np.arange(len(band)) + .5)*blocks/len(band)
-    outer = abs(phase - np.floor(phase) - .5) >= .25
-    return band[outer], band[~outer]
 
 
 def _profile(data, row, bands):
@@ -105,14 +88,14 @@ def _comparison(data, original, old_cross, row, cross):
 
 def _rank_geometry(data, seeds, bands, trials):
     """Screen warm starts with flexible spectra, including both tail choices."""
-    ranked = []
+    families, gains = {}, {}
     for seed in seeds.values():
         n, tail = seed["n"], seed["scatter"]
         name = f"temporal_{n}_{seed['name']}"
         try:
             # Use the same inexpensive grouped view as discovery for warm starts.
             start = dict(n=n, scatter=tail, name=name, x=seed["x"])
-            row = optimize(data, start, data.train, native=False, iterations=4,
+            row = optimize(data, start, data.train, native=False, iterations=8,
                            deadline=float("inf"), step_loss_stop=data.c["step_loss_stop"])
             gain, cross = _profile(data, row, bands)
         except Limit:
@@ -120,12 +103,25 @@ def _rank_geometry(data, seeds, bands, trials):
         except (ValueError, RuntimeError, FloatingPointError, np.linalg.LinAlgError) as exc:
             trials.append(dict(name=name, n=n, reason=str(exc)))
             continue
-        utility = gain - data.c["selection_penalty"] * int(tail)
-        ranked.append((utility, gain, row, cross, start))
-    if ranked:
-        _, gain, row, cross, start = max(ranked, key=lambda r: r[0])
-        gains = {r["name"]: held for _, held, r, _, _ in ranked}
-        return gain, row, cross, start, gains
+        gains[name] = gain
+        if tail not in families or gain > families[tail][0]:
+            families[tail] = gain, row, cross, start
+
+    # Compare scattering families at fixed count. The paired loss scale is
+    # conditional on the screened shapes and can exceed a fixed parameter cost.
+    null, tail = families.get(False), families.get(True)
+    comparison = dict(candidate_gains=gains)
+    if null and tail:
+        margin = data.c["selection_penalty"]
+        if tail[0] - null[0] > margin:
+            se = _comparison(data, tail[1], tail[2], null[1], null[2])
+            margin = max(margin, data.c["temporal_selection"]["standard_errors"]*se)
+        comparison.update(tail_gain=tail[0]-null[0], tail_margin=margin)
+        if tail[0] - null[0] > margin:
+            yield tail, comparison
+    # A rejected tail must not hide a viable zero-tail fit at this order.
+    if null or tail:
+        yield null or tail, comparison
 
 
 def _spectrum(data, row, start, bands, check):
@@ -199,34 +195,32 @@ def reduce_pulses(data, rows, original):
         reference, old_cross = _profile(d, original, bands)
         review["reference_gain"] = reference
         for n in range(1, original["n"]):
-            best = _rank_geometry(d, seeds[n], bands, trials)
-            if best is None:
-                continue
-            gain, row, cross, start, gains = best
-            se = _comparison(d, original, old_cross, row, cross)
-            check = dict(name=row["name"], n=n, held_gain=gain, excess_loss=reference-gain,
-                         paired_noise_se=se, scatter=row["scatter"], candidate_gains=gains)
-            trials.append(check)
-            if gain <= 0 or reference - gain > policy["standard_errors"]*se:
-                check["reason"] = "profile_loss"
-                continue
-            fit = _spectrum(d, row, start, bands, check)
-            # Recheck geometry after refitting and try the next count on a veto.
-            gain, cross = _profile(d, fit, bands)
-            se = _comparison(d, original, old_cross, fit, cross)
-            check.update(final_excess_loss=reference-gain, final_noise_se=se)
-            if gain <= 0 or reference - gain > policy["standard_errors"]*se:
-                check["reason"] = "refit_profile_loss"
-                continue
-            guard = reduction_guard(d, original, fit)
-            if not guard["passed"]:
-                check.update(reason="native_guard", gains_pass=guard["gains_pass"],
-                             coverage_pass=guard["coverage"]["passed"],
-                             residual_pass=guard["residual"]["passed"])
-                continue
-            rows.append(fit)
-            check.update(reason="selected", spectral_model=fit.get("model", "smooth"))
-            return fit, dict(review, status="reduced", selected_count=n, parent=original)
+            for candidate, comparison in _rank_geometry(d, seeds[n], bands, trials):
+                gain, row, cross, start = candidate
+                se = _comparison(d, original, old_cross, row, cross)
+                check = dict(name=row["name"], n=n, held_gain=gain, excess_loss=reference-gain,
+                             paired_noise_se=se, scatter=row["scatter"], **comparison)
+                trials.append(check)
+                if gain <= 0 or reference - gain > policy["standard_errors"]*se:
+                    check["reason"] = "profile_loss"
+                    continue
+                fit = _spectrum(d, row, start, bands, check)
+                # Recheck geometry after refitting and try the next count on a veto.
+                gain, cross = _profile(d, fit, bands)
+                se = _comparison(d, original, old_cross, fit, cross)
+                check.update(final_excess_loss=reference-gain, final_noise_se=se)
+                if gain <= 0 or reference - gain > policy["standard_errors"]*se:
+                    check["reason"] = "refit_profile_loss"
+                    continue
+                guard = reduction_guard(d, original, fit)
+                if not guard["passed"]:
+                    check.update(reason="native_guard", gains_pass=guard["gains_pass"],
+                                 coverage_pass=guard["coverage"]["passed"],
+                                 residual_pass=guard["residual"]["passed"])
+                    continue
+                rows.append(fit)
+                check.update(reason="selected", spectral_model=fit.get("model", "smooth"))
+                return fit, dict(review, status="reduced", selected_count=n, parent=original)
     except (Limit, ValueError, RuntimeError, FloatingPointError, np.linalg.LinAlgError) as exc:
         return original, dict(review, status="incomplete", reason=str(exc))
     return original, dict(review, status="retained")

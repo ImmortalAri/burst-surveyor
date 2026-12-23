@@ -11,7 +11,7 @@ from scipy.stats import exponnorm
 
 from burstsurveyor.science.fit import export_event, fit_event, load_event
 from burstsurveyor.science.model import pulse
-from burstsurveyor.science.temporal_selection import _blocked, _folds, _profile
+from burstsurveyor.science.temporal_selection import _blocked, _folds, _profile, _rank_geometry
 from validation.stress import inject
 
 
@@ -29,6 +29,34 @@ def observation(directory, arrivals, seed):
 
 
 class TemporalSelectionTests(unittest.TestCase):
+    def test_scattering_must_beat_the_paired_noise_scale(self):
+        with TemporaryDirectory() as tmp:
+            data, _ = load_event(observation(tmp, [36.], 1), tmp)
+            starts = {tail: dict(n=1, name=str(tail), scatter=tail, x=[]) for tail in (False, True)}
+            target = "burstsurveyor.science.temporal_selection"
+            for improvement, scale, order in [(4.73, 5.02, [False]), (3., 2., [False]),
+                                               (12., 5., [True, False])]:
+                with self.subTest(improvement=improvement), (
+                    patch(target + ".optimize", side_effect=lambda d, start, *a, **kw: start)
+                ), patch(target + "._profile", side_effect=[(6400., None), (6400.+improvement, None)]), (
+                    patch(target + "._comparison", return_value=scale)
+                ):
+                    choices = _rank_geometry(data, starts, [], [])
+                    self.assertEqual([row["scatter"] for (_, row, _, _), _ in choices], order)
+
+    def test_bright_bimodal_spectrum_preserves_dispersion(self):
+        arrays, truth = inject("lobes_1024", 710300)
+        arrays["data_full"] += (80./35.-1.) * arrays["truth"]
+        with TemporaryDirectory() as tmp:
+            source = Path(tmp) / "bright.npz"
+            np.savez(source, **arrays)
+            primary = fit_event(source, None)
+            export = export_event(source, primary, Path(tmp) / "fit.npz", None)
+        self.assertEqual(export["status"], "provisional")
+        self.assertEqual(export["selected"]["n"], 1)
+        self.assertFalse(export["selected"]["scatter"])
+        self.assertAlmostEqual(export["fitburst_parameters"]["dm"][0], truth["dm"], delta=.025)
+
     def test_structured_spectra_survive_native_export(self):
         for case, seed in (("patchy_pair", 710000), ("scattered_lobes", 710100),
                            ("lobes_1024", 710300)):

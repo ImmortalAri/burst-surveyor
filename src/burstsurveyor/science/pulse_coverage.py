@@ -12,6 +12,28 @@ POLICY = dict(discovery_snr=6.,fold_snr=3.,missing_fraction=.5,
               scales=(1,2,4,8,16,32,64,128,256),max_features=24)
 
 
+def _blocked(data):
+    """Switch layouts above two white-noise scales of native lag-one correlation."""
+    pairs = np.count_nonzero(np.diff(data.indices) == 1) * np.count_nonzero(data.noise_time)
+    return bool(getattr(data, "rho_channel", 0.) * np.sqrt(pairs) > 2)
+
+
+def _folds(band, blocked):
+    """Partition usable channels into folds differing by at most one channel."""
+    size = len(band)
+    if not blocked or size < 8:
+        return band[::2], band[1::2]
+    # Distribute exactly half the samples in runs of about four. Short outer
+    # runs at the band edges keep both folds sensitive to a spectral slope.
+    blocks = round(size / 8)
+    inner = np.arange(size // 2)
+    block = ((2 * inner + 1) * blocks) // (2 * len(inner))
+    offset = np.rint((block + .5) * (size - len(inner)) / blocks).astype(int)
+    outer = np.ones(size, dtype=bool)
+    outer[inner + offset] = False
+    return band[outer], band[~outer]
+
+
 def _smooth(y,mask,sigma,periodic=False):
     norm=gaussian_filter1d(mask.astype(float),sigma,mode='wrap' if periodic else 'nearest')
     return gaussian_filter1d(y*mask,sigma,mode='wrap' if periodic else 'nearest')/np.maximum(norm,1e-12)
@@ -21,11 +43,13 @@ def catalogue(data, mask=None):
     mask=np.ones(data.e.length,bool) if mask is None else np.asarray(mask,bool)
     features=[]
     noise_mask=np.asarray(data.noise_time)&mask
-    inflation=np.sqrt((1+data.rho_freq)/max(1e-6,1-data.rho_freq))
+    rho = max(data.rho_freq, getattr(data, "rho_channel", 0.))
+    inflation = np.sqrt((1 + rho) / max(1e-6, 1 - rho))
+    blocked = _blocked(data)
     for splits in (1,2,4):
         for band in np.array_split(data.indices,splits):
             if len(band)<8:continue
-            folds=[band[::2],band[1::2]]
+            folds = _folds(band, blocked)
             profiles=[]; theoretical=[]
             for ii in folds:
                 w=1/data.var[ii]
@@ -127,7 +151,7 @@ def residual_degradation(data,parent,candidate):
         def __init__(self,row):self.row=row
         def __getitem__(self,ii):return prediction(data,self.row,ii)
     def model(value):return value if isinstance(value,np.ndarray) else View(value)
-    left,right=data.indices[::2],data.indices[1::2]
+    left, right = _folds(data.indices, _blocked(data))
     if min(len(left),len(right))<6:
         return dict(passed=True,status='insufficient_channels_for_residual_comparison')
     proposed=model(candidate);previous=model(parent)

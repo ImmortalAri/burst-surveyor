@@ -265,7 +265,7 @@
     },
     "accepted": 128,
     "matched_arrival_abs_error_bins": {
-      "median": 0.13661,
+      "median": 0.13454,
       "p95": 0.815803
     },
     "matched_sigma_abs_error_bins": {
@@ -273,7 +273,7 @@
       "p95": 0.516092
     },
     "residual_dm_abs_error_pc_cm3": {
-      "median": 0.013465,
+      "median": 0.013311,
       "p95": 0.101732
     },
     "scattering": {
@@ -281,13 +281,13 @@
       "selected_when_positive": 8,
       "abs_error_bins_when_positive": {
         "median": 0.373992,
-        "p95": 0.869029
+        "p95": 0.869097
       },
       "zero_cases": 120,
-      "selected_when_zero": 16,
+      "selected_when_zero": 15,
       "spurious_tau_bins": {
-        "median": 0.52161,
-        "p95": 0.951223
+        "median": 0.467872,
+        "p95": 0.970186
       },
       "spurious_tau_at_least_one_bin": 1
     },
@@ -300,29 +300,29 @@
       "p95": 1.011356
     },
     "max_abs_residual_profile": {
-      "median": 2.870917,
+      "median": 2.877901,
       "p95": 19.637147
     },
     "analytic_stops": {
-      "small_training_gain": 93,
-      "projected_gradient": 26,
+      "small_training_gain": 94,
+      "projected_gradient": 25,
       "iteration_limit": 9
     },
     "active_bounds_events": 2,
     "runtime": {
       "measured": 128,
       "fit_wall_s": {
-        "median": 0.347365,
-        "p95": 0.748685
+        "median": 1.118555,
+        "p95": 12.828753
       },
       "fit_and_export_wall_s": {
-        "median": 0.39558,
-        "p95": 0.852525
+        "median": 1.276609,
+        "p95": 13.497813
       }
     },
     "memory": {
       "workers": 2,
-      "max_worker_peak_MiB": 111.211
+      "max_worker_peak_MiB": 112.043
     },
     "by_case": {
       "patchy_pair": {

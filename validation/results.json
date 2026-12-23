@@ -237,7 +237,7 @@
     },
     "matched_sigma_abs_error_bins": {
       "median": 0.062837,
-      "p95": 0.434549
+      "p95": 0.428841
     },
     "residual_dm_abs_error_pc_cm3": {
       "median": 0.012593,
@@ -279,17 +279,17 @@
     "runtime": {
       "measured": 130,
       "fit_wall_s": {
-        "median": 0.368083,
-        "p95": 0.757074
+        "median": 0.616365,
+        "p95": 2.331753
       },
       "fit_and_export_wall_s": {
-        "median": 0.412667,
-        "p95": 0.828771
+        "median": 0.683232,
+        "p95": 2.467262
       }
     },
     "memory": {
       "workers": 2,
-      "max_worker_peak_MiB": 105.582
+      "max_worker_peak_MiB": 105.738
     },
     "by_case": {
       "smooth": {
