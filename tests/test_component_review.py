@@ -57,6 +57,24 @@ class ComponentReviewTests(unittest.TestCase):
         np.testing.assert_allclose(report["components"][0]["gaussian_arrival_range_ms"],
                                    [1000*expected.min(), 1000*expected.max()])
 
+    def test_crop_includes_long_low_frequency_tail(self):
+        p = self.params(arrival=0.025, sigma=0.001, dm=0)
+        p["scattering_timescale"] = [0.002]
+        report = component_review(p, self.frequency, self.time)
+        self.assertIn("crop_sensitive_component", report["components"][0]["flags"])
+        high = component_review(p, self.frequency[-3:], self.time)
+        self.assertNotIn("crop_sensitive_component", high["components"][0]["flags"])
+
+    def test_channel_timestamps_shift_crop_but_preserve_arrival(self):
+        p = self.params(arrival=0.00025, sigma=0.0001, dm=0)
+        original = component_review(p, self.frequency, self.time)["components"][0]
+        shifted = component_review(
+            p, self.frequency, self.time, channel_time_offset_s=np.full_like(self.frequency, 0.0001)
+        )["components"][0]
+        self.assertNotIn("crop_sensitive_component", original["flags"])
+        self.assertIn("crop_sensitive_component", shifted["flags"])
+        self.assertEqual(original["gaussian_arrival_range_ms"], shifted["gaussian_arrival_range_ms"])
+
     def test_time_origin_and_parameter_lists_are_preserved(self):
         p = self.params(arrival=0.125)
         report = component_review(p, self.frequency, self.time+0.1)

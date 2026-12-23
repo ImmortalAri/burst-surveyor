@@ -9,7 +9,7 @@ import numpy as np
 
 from .engine import Limit, optimizer
 from .objective import score
-from .proposals import choose_single_ceiling, merge_closest as _merge, parameter_key
+from .proposals import choose_single_ceiling, merge_closest as _merge, parameter_key, unscattered_seed
 from .pulse_coverage import catalogue, assess, residual_degradation
 
 VERSION = 'pulsar-circular-2'
@@ -18,17 +18,8 @@ POLICY = dict(search_seconds=30., profile_seconds=20., grouped_iterations=24,
               confidence_delta=3.841458820694124, profile_points=9)
 
 
-def _null_seed(row):
-    x=np.asarray(row['x'],float).copy();n=row['n']
-    if row['scatter']:
-        tau=np.exp(x[-1]);x=x[:-1]
-        x[1:5*n:5]+=tau
-        x[2:5*n:5]=.5*np.log(np.exp(2*x[2:5*n:5])+tau*tau)
-    return dict(n=n,scatter=False,x=x.tolist(),name='null_seed')
-
-
 def _tail_seed(row,tau):
-    seed=_null_seed(row);x=np.asarray(seed['x']);n=seed['n']
+    seed=unscattered_seed(row);x=np.asarray(seed['x']);n=seed['n']
     sigma=np.exp(x[2:5*n:5]);x[1:5*n:5]-=tau
     x[2:5*n:5]=.5*np.log(np.maximum(.065**2,sigma*sigma-tau*tau))
     return dict(n=n,scatter=True,x=np.r_[x,np.log(tau)].tolist(),name='tail_seed')
@@ -123,8 +114,8 @@ def _profile(d,selected,pairs):
 
 
 def refine(d,rows,incumbent):
-    start=time.monotonic();deadline=start+POLICY['search_seconds'];original_budget=d.e.budget;original_native=d.native_work;original_evals=d.evaluations
-    d.e.budget={'evaluations':0,'native_work':0};d.native_work=0;d.evaluations=0
+    start=time.monotonic();deadline=start+POLICY['search_seconds'];original_budget=d.e.budget
+    d.e.budget={'evaluations':0,'native_work':0}
     review=dict(version=VERSION,policy=POLICY,model='period-summed integrated kernel when period configured; fixed -4 scattering exponent',mask_changed=False,
                 trials=[],failures=[],count_pairs=[],status='started',baseline=dict(incumbent),pre_simplification_full_row=dict(incumbent))
     pool=[incumbent];pairs=[]
@@ -139,7 +130,7 @@ def refine(d,rows,incumbent):
         # allowance on distant, usually inadequate smaller models.
         for n in sorted(bank, key=lambda n: (abs(n-incumbent["n"]), n)):
             if time.monotonic()>=deadline:break
-            seed=bank[n];null_seed=_null_seed(seed)
+            seed=bank[n];null_seed=unscattered_seed(seed)
             tau=max(.08,float(np.median(np.exp(np.asarray(null_seed['x'])[2:5*n:5])))*.7)
             starts=[null_seed,_tail_seed(null_seed,.08),_tail_seed(null_seed,min(tau,d.e.length*.25))]
             if seed['scatter']:starts.append(seed)
@@ -166,9 +157,8 @@ def refine(d,rows,incumbent):
         review['search_seconds']=time.monotonic()-start
         # Profiling has its own bounded allowance; counters remain visible in telemetry.
         for key,value in d.e.budget.items():original_budget[key]=original_budget.get(key,0)+value
-        original_native+=d.native_work;original_evals+=d.evaluations
         review['search_work']=dict(d.e.budget)
-        d.e.budget={'evaluations':0,'native_work':0};d.native_work=0;d.evaluations=0
+        d.e.budget={'evaluations':0,'native_work':0}
         review['scattering']=_profile(d,selected,pairs)
         review['profile_work']=dict(d.e.budget)
         if not review['search_complete']:
@@ -176,5 +166,5 @@ def refine(d,rows,incumbent):
         return selected,review
     finally:
         for key,value in d.e.budget.items():original_budget[key]=original_budget.get(key,0)+value
-        d.e.budget=original_budget;d.native_work+=original_native;d.evaluations+=original_evals
+        d.e.budget=original_budget
         review['elapsed_seconds']=time.monotonic()-start

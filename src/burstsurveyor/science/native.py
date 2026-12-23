@@ -12,8 +12,9 @@ import tempfile
 import time
 
 import numpy as np
-from scipy.optimize import nnls
 from threadpoolctl import threadpool_limits
+
+from .amplitudes import nonnegative_scales
 
 
 VERSION = "burstsurveyor-native-1"
@@ -99,6 +100,7 @@ def _score(data, row, quadrature, pulse_fn, model_class, normalize_pbf, moments=
     n = row["n"]
     parameters = _parameters(row, data.e.coords, normalize_pbf) if model_class is not None else None
     time_s = data.t * data.e.coords.dt
+    amplitudes = np.asarray(row.get("channel_amplitudes"))
     tile = max(1, min(16, 250000 // (len(time_s) * n)))
     for start in range(0, len(data.indices), tile):
         ii = data.indices[start : start + tile]
@@ -118,6 +120,8 @@ def _score(data, row, quadrature, pulse_fn, model_class, normalize_pbf, moments=
                 translated = dict(parameters)
                 translated['arrival_time'] = [v-image*period_s for v in parameters['arrival_time']]
                 parts += _components(model_class, translated, data.e.frequency[ii], time_s, n, quadrature)
+        if "channel_amplitudes" in row:
+            parts *= amplitudes[start:start+len(ii), None, :]
         signal = parts.sum(axis=2)
         prediction[ii] = signal
         stored = prediction[ii].astype(float)
@@ -126,7 +130,11 @@ def _score(data, row, quadrature, pulse_fn, model_class, normalize_pbf, moments=
         baseline[ii] = data.base[ii] - stored.mean(axis=1)
         stored -= stored.mean(axis=1, keepdims=True)
         signal -= signal.mean(axis=1, keepdims=True)
-        canonical = pulse_fn(x, n, row["scatter"], data.e.coords, ii, data.t)[0]
+        if "channel_amplitudes" in row:
+            from .scintillation import prediction as profiled_prediction
+            canonical = profiled_prediction(data, row, ii)
+        else:
+            canonical = pulse_fn(x, n, row["scatter"], data.e.coords, ii, data.t)[0]
         canonical -= canonical.mean(axis=1, keepdims=True)
         y = data.e.raw[ii] - data.base[ii, None]
         if moments is not None:
@@ -156,25 +164,6 @@ def _score(data, row, quadrature, pulse_fn, model_class, normalize_pbf, moments=
         relative_model_rmse=float(rmse),
     )
     return (score, prediction, baseline)
-
-
-def _nonnegative_scales(gram, rhs):
-    norms = np.sqrt(np.maximum(0.0, np.diag(gram)))
-    active = norms > np.sqrt(np.finfo(float).tiny)
-    scales = np.zeros_like(rhs)
-    if np.any(active):
-        norm = norms[active]
-        normalized = gram[np.ix_(active, active)] / norm[:, None] / norm
-        eigenvalues, vectors = np.linalg.eigh((normalized + normalized.T) / 2)
-        keep = eigenvalues > np.finfo(float).eps * len(norm) * max(1.0, eigenvalues[-1])
-        if np.any(keep):
-            root = np.sqrt(eigenvalues[keep])
-            design = root[:, None] * vectors[:, keep].T
-            target = vectors[:, keep].T @ (rhs[active] / norm) / root
-            scales[active] = (
-                nnls(design, target, maxiter=max(100, 10 * len(norm)))[0] / norm
-            )
-    return np.maximum(scales, np.finfo(float).tiny)
 
 
 def _check_data(data, row):
@@ -293,13 +282,10 @@ def finalize(data, selected, prediction_path, *, pulse_fn, source_sha256, export
     if export_backend not in ("fitburst", "internal"):
         raise ValueError(f"Unknown export backend: {export_backend}")
     internal = export_backend == "internal"
-    if internal and (getattr(data.e.coords, "period_bins", None) is not None
-                     or (selected and selected.get("model") == "channel-amplitudes-v1")):
-        raise ValueError("Internal export requires bounded smooth-spectrum burst mode")
+    if internal and getattr(data.e.coords, "period_bins", None) is not None:
+        raise ValueError("Internal export requires burst mode")
+    profiled = selected is not None and selected.get("model") == "channel-amplitudes-v1"
     artifact_version = INTERNAL_VERSION if internal else VERSION
-    if selected and selected.get('model') == 'channel-amplitudes-v1':
-        from .scintillation_native import finalize_profiled
-        return finalize_profiled(data, selected, prediction_path, source_sha256) | {"export_backend": "fitburst"}
     start = time.perf_counter()
     stage_seconds = dict(
         incumbent_render_seconds=0.0,
@@ -373,6 +359,15 @@ def finalize(data, selected, prediction_path, *, pulse_fn, source_sha256, export
         row = dict(
             n=n, scatter=bool(selected["scatter"]), x=np.asarray(selected["x"]).tolist()
         )
+        if profiled:
+            amplitudes = np.asarray(selected["channel_amplitudes"])
+            if (not np.array_equal(selected["amplitude_channels"], data.indices)
+                    or amplitudes.shape != (len(data.indices), n)
+                    or not np.all(np.isfinite(amplitudes) & (amplitudes >= 0))
+                    or np.any(np.asarray(row["x"][:5*n]).reshape(n, 5)[:, [0,3,4]])):
+                raise ValueError("invalid unit profiles or channel amplitudes")
+            row.update(model=selected["model"], amplitude_channels=data.indices.tolist(),
+                       channel_amplitudes=amplitudes.tolist())
         quadrature = None
         if not internal:
             narrowest = np.exp(min(row["x"][2 : 5 * n : 5]))
@@ -395,7 +390,7 @@ def finalize(data, selected, prediction_path, *, pulse_fn, source_sha256, export
                 pulse_fn,
                 model_class,
                 normalize_pbf,
-                moments,
+                None if profiled else moments,
             )
             reasons = _parity_reasons(control)
             for field in fields:
@@ -411,90 +406,92 @@ def finalize(data, selected, prediction_path, *, pulse_fn, source_sha256, export
                     reasons=reasons, elapsed_s=time.perf_counter() - start
                 )
             score = control
-            try:
-                scales = _measured(
-                    stage_seconds,
-                    "amplitude_solve_seconds",
-                    _nonnegative_scales,
-                    moments[0][0],
-                    moments[1][0],
-                )
-            except (ValueError, RuntimeError, np.linalg.LinAlgError) as exc:
-                # A failed optional challenge cannot displace a verified incumbent.
-                scales = np.ones(n)
-                receipt.update(challenger_error=str(exc))
-            pricing_started = time.perf_counter()
-            priced = {
-                field: float(2 * scales @ rhs - scales @ gram @ scales)
-                for field, gram, rhs in zip(fields, *moments)
-            }
-            if not np.isfinite([*scales, *priced.values()]).all():
-                scales = np.ones(n)
-                priced = {field: control[field] for field in fields}
-                receipt.update(challenger_error="nonfinite fixed-amplitude proposal")
-            margins = {field: max(1.0, 0.001 * abs(control[field])) for field in fields}
-            receipt.update(
-                amplitude_scales=scales.tolist(),
-                priced_amplitudes=priced,
-                required_gains=margins,
-            )
-            stage_seconds["amplitude_pricing_seconds"] += (
-                time.perf_counter() - pricing_started
-            )
-            if all(priced[k] > control[k] + margins[k] for k in fields):
-                x = np.asarray(row["x"], dtype=float)
-                x[: 5 * n : 5] += np.log(scales)
-                proposal = row | dict(x=x.tolist())
-                receipt.update(native_model_passes=2)
+            if not profiled:
                 try:
-                    trial, trial_prediction, trial_baseline = _measured(
+                    scales = _measured(
                         stage_seconds,
-                        "conditional_render_seconds",
-                        _score,
-                        data,
-                        proposal,
-                        quadrature,
-                        pulse_fn,
-                        model_class,
-                        normalize_pbf,
+                        "amplitude_solve_seconds",
+                        nonnegative_scales,
+                        moments[0][0],
+                        moments[1][0],
                     )
-                    matched = all(
-                        (
-                            np.isclose(trial[k], priced[k], rtol=1e-08, atol=1e-08)
-                            for k in fields
-                        )
-                    )
-                    rejections = _parity_reasons(trial)
-                    if not matched:
-                        rejections.append(
-                            "official amplitude replay disagrees with priced gain"
-                        )
-                    if not all(trial[k] > control[k] + margins[k] for k in fields):
-                        rejections.append(
-                            "official amplitude replay lacks material dual-gain improvement"
-                        )
-                    receipt.update(
-                        official_challenger=trial,
-                        challenger_price_matched=bool(matched),
-                        challenger_rejections=rejections,
-                        challenger_selected=not rejections,
-                    )
-                    if not rejections:
-                        row, score, prediction, baseline = (
-                            proposal,
-                            trial,
-                            trial_prediction,
-                            trial_baseline,
-                        )
-                except (
-                    ValueError,
-                    ArithmeticError,
-                    RuntimeError,
-                    np.linalg.LinAlgError,
-                ) as exc:
+                except (ValueError, RuntimeError, np.linalg.LinAlgError) as exc:
+                    # A failed optional challenge cannot displace a verified incumbent.
+                    scales = np.ones(n)
                     receipt.update(challenger_error=str(exc))
+                pricing_started = time.perf_counter()
+                priced = {
+                    field: float(2 * scales @ rhs - scales @ gram @ scales)
+                    for field, gram, rhs in zip(fields, *moments)
+                }
+                if not np.isfinite([*scales, *priced.values()]).all():
+                    scales = np.ones(n)
+                    priced = {field: control[field] for field in fields}
+                    receipt.update(challenger_error="nonfinite fixed-amplitude proposal")
+                margins = {field: max(1.0, 0.001 * abs(control[field])) for field in fields}
+                receipt.update(
+                    amplitude_scales=scales.tolist(),
+                    priced_amplitudes=priced,
+                    required_gains=margins,
+                )
+                stage_seconds["amplitude_pricing_seconds"] += (
+                    time.perf_counter() - pricing_started
+                )
+                if all(priced[k] > control[k] + margins[k] for k in fields):
+                    x = np.asarray(row["x"], dtype=float)
+                    x[: 5 * n : 5] += np.log(scales)
+                    proposal = row | dict(x=x.tolist())
+                    receipt.update(native_model_passes=2)
+                    try:
+                        trial, trial_prediction, trial_baseline = _measured(
+                            stage_seconds,
+                            "conditional_render_seconds",
+                            _score,
+                            data,
+                            proposal,
+                            quadrature,
+                            pulse_fn,
+                            model_class,
+                            normalize_pbf,
+                        )
+                        matched = all(
+                            (
+                                np.isclose(trial[k], priced[k], rtol=1e-08, atol=1e-08)
+                                for k in fields
+                            )
+                        )
+                        rejections = _parity_reasons(trial)
+                        if not matched:
+                            rejections.append(
+                                "official amplitude replay disagrees with priced gain"
+                            )
+                        if not all(trial[k] > control[k] + margins[k] for k in fields):
+                            rejections.append(
+                                "official amplitude replay lacks material dual-gain improvement"
+                            )
+                        receipt.update(
+                            official_challenger=trial,
+                            challenger_price_matched=bool(matched),
+                            challenger_rejections=rejections,
+                            challenger_selected=not rejections,
+                        )
+                        if not rejections:
+                            row, score, prediction, baseline = (
+                                proposal,
+                                trial,
+                                trial_prediction,
+                                trial_baseline,
+                            )
+                    except (
+                        ValueError,
+                        ArithmeticError,
+                        RuntimeError,
+                        np.linalg.LinAlgError,
+                    ) as exc:
+                        receipt.update(challenger_error=str(exc))
         receipt.update(
-            selected=row,
+            selected=dict(row, termination=selected.get("termination"),
+                          active_bounds=selected.get("active_bounds", [])),
             selected_score=score,
             fitburst_parameters=_parameters(row, data.e.coords, normalize_pbf),
         )
@@ -539,6 +536,11 @@ def finalize(data, selected, prediction_path, *, pulse_fn, source_sha256, export
         source_sha256=np.array(source_sha256),
         version=np.array(artifact_version),
     )
+    if profiled:
+        arrays.update(channel_amplitudes=amplitudes, spectral_model=np.array(row["model"]))
+        receipt.update(spectral_model=row["model"], physical_components_certified=False,
+                       spectral_parameters_note="Unit spectral placeholders. Use selected.channel_amplitudes in amplitude_channels order.")
+        receipt["fitburst_parameters"]["spectral_model"] = row["model"]
     offsets = getattr(data.e.coords, "channel_time_offset_bins", None)
     if offsets is not None:
         arrays["channel_time_offset_s"] = offsets * data.e.coords.dt

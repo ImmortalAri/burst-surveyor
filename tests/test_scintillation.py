@@ -151,9 +151,6 @@ class ScintillationTests(unittest.TestCase):
             result = batch_fit(source, tmp/'run', workers=1, mode='scintillation')
             self.assertEqual(result['exported'], 1)
             self.assertEqual(verify(tmp/'run'), result)
-            from burstsurveyor.secondlook import second_look
-            with self.assertRaisesRegex(ValueError, 'does not support bounded'):
-                second_look(tmp/'run', source, tmp/'unsupported-rescue')
             self.assertEqual(batch_fit(source, tmp/'run', workers=1, mode='scintillation', resume=True), result)
             with self.assertRaisesRegex(ValueError, 'original fitting mode'):
                 batch_fit(source, tmp/'run', workers=1, mode='bounded', resume=True)

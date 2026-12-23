@@ -1,8 +1,4 @@
 {
-  "min_train": 10,
-  "min_channels": 6,
-  "noise_prior": 24,
-  "noise_floor": 0.03,
   "min_noise_pairs": 8,
   "max_noise_rho": 0.78,
   "frequency_groups": 24,
@@ -63,13 +59,8 @@
   "refinement_overlap_tail": 0.25,
   "refinement_overlap_multiplier": 2.0,
   "temporal_selection": {
-    "spectral_pool_channels": 16,
-    "fold_snr": 2.5,
-    "joint_snr": 5.0,
     "retained_gain": 0.9,
-    "standard_errors": 2.0,
-    "partial_pair_standard_errors": 1.0,
-    "validation_floor": 4.0,
+    "standard_errors": 1.0,
     "iterations": 12,
     "max_evaluations": 450,
     "max_native_work": 160000000

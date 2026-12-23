@@ -13,7 +13,6 @@ from .engine import Event, InputError, Limit, optimizer
 from .input import load_raw
 from .model import pulse
 from .native import finalize
-from .refinement import resolve_refinement
 from .objective import ReconstructionData, choose, score
 
 
@@ -43,7 +42,6 @@ def load_event(path, scratch_directory, *, mode="bounded"):
 
 def find_regions(d):
     """Discover islands on clipped standardized profiles. Fit and score the original pixels."""
-    import numpy as np
     from scipy.ndimage import gaussian_filter1d
     from scipy.signal import find_peaks
 
@@ -84,8 +82,6 @@ def find_regions(d):
                         int(channels[-1]),
                     )
                 )
-    # The first-stage time deduplication is retained for a matched incumbent.
-    # The new spectral hook separately uses all frequency-specific profiles.
     regions = []
     for strength, t, width, lo, hi in sorted(candidates, reverse=True):
         if regions and strength < 0.12 * regions[0][0]:
@@ -99,7 +95,6 @@ def find_regions(d):
 
 
 def region_parts(d, regions):
-    import numpy as np
     from .engine import Template
 
     parts = []
@@ -115,23 +110,21 @@ def region_parts(d, regions):
     return parts
 
 
-def fit_event(path, scratch_directory, *, mode="bounded", penalized_refinement=None):
+def fit_event(path, scratch_directory, *, mode="bounded"):
     """Fit raw intensity pixels. Return the selected row and every search receipt."""
-    if mode not in {"fast", "bounded", "scintillation", "combined", "pulsar"}:
-        raise ValueError("mode must be 'fast', 'bounded', 'scintillation', 'combined' or 'pulsar'")
-    penalized_refinement = resolve_refinement(mode, penalized_refinement)
+    if mode not in {"bounded", "scintillation", "combined", "pulsar"}:
+        raise ValueError("mode must be 'bounded', 'scintillation', 'combined' or 'pulsar'")
     with threadpool_limits(limits=1):
-        return _fit_event(path, scratch_directory, mode, penalized_refinement)
+        return _fit_event(path, scratch_directory, mode)
 
 
-def _fit_event(path, scratch_directory, mode, penalized_refinement):
+def _fit_event(path, scratch_directory, mode):
     started = time.monotonic()
     raw, entry = load_raw(path, scratch_directory)
     stage_seconds = {"staging": time.monotonic() - started}
     stage_start = time.monotonic()
     config = load_config()
     config["periodic"] = mode == "pulsar"
-    config["penalized_refinement"] = penalized_refinement
     if mode == "bounded":
         config.update(config["bounded_initial_work"])
     origin = 0
@@ -242,52 +235,26 @@ def _fit_event(path, scratch_directory, mode, penalized_refinement):
     if selected and selected["gain"] <= 0:
         selected = None
     stage_seconds["first_stage_search"] = time.monotonic() - search_start
-    residual = None
-    residual_pair = None
-    residual_start = time.monotonic()
-    if selected:
-        p, q = d.scan(
-            d.group_parts(np.array(selected["x"]), selected["n"], selected["scatter"])
-        )
-        residual = max(p.score if p else 0, q.score if q else 0)
-        residual_pair = (p, q)
-    stage_seconds["first_stage_residual"] = time.monotonic() - residual_start
     fast_selected = selected
-    bounded_review = None
-    if selected and mode in {"bounded", "pulsar"}:
+    residual = bounded_review = pulsar_review = None
+    if selected:
         bounded_start = time.monotonic()
-        selected, bounded_review = refine(
-            d,
-            rows,
-            selected,
-            residual,
-            source_sha256=entry["source_sha256"],
-            residual_pair=residual_pair,
-        )
+        selected, bounded_review = refine(d, rows, selected)
         stage_seconds["bounded_review"] = time.monotonic() - bounded_start
+        if mode == "pulsar":
+            from .pulsar import refine as paired_refine
+            selected, pulsar_review = paired_refine(d, rows, selected)
+            rows.extend(pulsar_review["trials"])
+            stage_seconds["pulsar_review"] = pulsar_review["elapsed_seconds"]
         residual_start = time.monotonic()
-        identical = (
-            selected["n"] == fast_selected["n"]
-            and selected["scatter"] == fast_selected["scatter"]
-            and np.array_equal(selected["x"], fast_selected["x"])
-        )
-        if not identical:
-            p, q = d.scan(
-                d.group_parts(
-                    np.array(selected["x"]), selected["n"], selected["scatter"]
-                )
-            )
-            residual = max(p.score if p else 0, q.score if q else 0)
+        if "channel_amplitudes" in selected:
+            from .scintillation import residual_group
+            _, plane = residual_group(d, selected, d.train)
+        else:
+            plane = d.group_parts(np.asarray(selected["x"]), selected["n"], selected["scatter"])
+        p, q = d.scan(plane)
+        residual = max(p.score if p else 0, q.score if q else 0)
         stage_seconds["final_residual_scan"] = time.monotonic() - residual_start
-        bounded_review["final_residual_reused"] = identical
-    pulsar_review = None
-    if selected and mode == "pulsar":
-        from .pulsar import refine as paired_refine
-        selected,pulsar_review=paired_refine(d,rows,selected)
-        rows.extend(pulsar_review['trials'])
-        p,q=d.scan(d.group_parts(np.asarray(selected['x']),selected['n'],selected['scatter']))
-        residual=max(p.score if p else 0,q.score if q else 0)
-        stage_seconds['pulsar_review']=pulsar_review['elapsed_seconds']
     record = dict(
         source_sha256=entry["source_sha256"],
         grid=entry["grid"],
@@ -365,10 +332,16 @@ def export_event(path, primary, prediction_path, scratch_directory, *, exporter=
                     not np.array_equal(archive['frequency'],data.e.frequency) or
                     not np.array_equal(archive['time_s'],data.t*data.e.coords.dt)):
                     raise ValueError('Native coverage artifact grid/source mismatch')
-                coverage=assess_pixels(data,archive['prediction'])
-                parent=(primary.get('pulsar_review') or {}).get('pre_simplification_full_row') if primary.get('mode')=='pulsar' else primary.get('selection_review',{}).get('pre_simplification_full_row')
+                stored = archive["prediction"]
+                coverage = assess_pixels(data, stored)
+                if primary["mode"] == "pulsar":
+                    parent = (primary.get("pulsar_review") or {}).get("pre_simplification_full_row")
+                else:
+                    parent = primary["selection_review"].get("pre_simplification_winner")
+                    if parent and parent["n"] <= row["selected"]["n"]:
+                        parent = None
                 if parent:
-                    row['native_simplification_guard']=residual_degradation(data,parent,archive['prediction'])
+                    row["native_simplification_guard"] = residual_degradation(data, parent, stored)
             row['native_peak_coverage']=coverage
             if not coverage['passed'] or not row.get('native_simplification_guard',{}).get('passed',True):
                 # The unique generated worker artifact is not a sealed run.

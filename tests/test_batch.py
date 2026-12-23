@@ -88,27 +88,6 @@ class BatchTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             batch.fit(self.inputs, self.run_dir, workers=2)
 
-    def test_penalized_refinement_is_sealed_and_checked_on_resume(self):
-        source = self.inputs / "two pulses.npz"
-        self.assertTrue(read(self.run_dir / "manifest.json")["method"]["policy"]["penalized_refinement"])
-        self.assertEqual(self.result["refinement_mode"], "penalized")
-        with TemporaryDirectory() as tmp:
-            run = Path(tmp) / "unpenalized"
-            result = batch.fit(source, run, penalized_refinement=False)
-            self.assertEqual(result["refinement_mode"], "unpenalized")
-            self.assertFalse(read(run / "manifest.json")["method"]["policy"]["penalized_refinement"])
-            event, = result["events"]
-            primary = read(run / event["primary_receipt"])
-            self.assertFalse(primary["bounded_review"]["penalized_refinement"])
-            self.assertEqual(batch.fit(source, run, resume=True), result)
-            with self.assertRaisesRegex(ValueError, "original refinement policy"):
-                batch.fit(source, run, resume=True, penalized_refinement=True)
-            self.assertEqual(batch.verify(run), result)
-            invalid = Path(tmp) / "invalid"
-            with self.assertRaises(ValueError):
-                batch.fit(source, invalid, mode="pulsar", penalized_refinement=True)
-            self.assertFalse(invalid.exists())
-
     def test_deferred_input_does_not_block_export_of_its_neighbor(self):
         with TemporaryDirectory() as tmp:
             directory = Path(tmp) / "batch"
@@ -283,7 +262,7 @@ class SchedulerTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Resume"):
                 _dispatch.dispatch([event], 1, self.fail, self.fail, self.fail)
 
-    def test_assistant_defers_unadmitted_events_without_starting_a_worker(self):
+    def test_scheduler_defers_unadmitted_events_without_starting_a_worker(self):
         event = {"id": "large", "input_bytes": 4096, "expanded_bytes": 4096}
         delayed = []
         with (

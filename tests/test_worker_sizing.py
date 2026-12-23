@@ -63,10 +63,9 @@ class WorkerSizingTests(unittest.TestCase):
 
     def test_numeric_override_and_defaults(self):
         parser = _parser()
-        for command in ("fit", "prepare"):
-            self.assertEqual(parser.parse_args([command, "a", "b"]).workers, "auto")
-            self.assertEqual(parser.parse_args([command, "a", "b", "--workers", "auto"]).workers, "auto")
-            self.assertEqual(parser.parse_args([command, "a", "b", "--workers", "12"]).workers, 12)
+        self.assertEqual(parser.parse_args(["fit", "a", "b"]).workers, "auto")
+        self.assertEqual(parser.parse_args(["fit", "a", "b", "--workers", "auto"]).workers, "auto")
+        self.assertEqual(parser.parse_args(["fit", "a", "b", "--workers", "12"]).workers, 12)
         for value in (False, 0, -1, "invalid", 2.5):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 _dispatch.worker_setting(value)

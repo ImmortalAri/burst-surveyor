@@ -43,12 +43,23 @@ def prepare(source, ref):
     text = re.sub(r"(!?\[[^\[\]\n]*\]|\])\(([^\s)]+)\)", resolve, readme.read_text("utf-8"))
     readme.write_text(text, "utf-8")
 
-    # Validation archives stay in the repository. Installed docs link to this revision.
-    validation = source / "docs/validation.md"
-    raw = f"https://raw.githubusercontent.com/{REPOSITORY}/{ref}/docs/"
-    text = re.sub(r"(?<=\]\()(data/[^\s)]+\.zip)(?=\))", lambda m: raw + m[1],
-                  validation.read_text("utf-8"))
-    validation.write_text(text, "utf-8")
+    # Wheels include the guides, but code, scripts and archives live in Git.
+    for page in (source / "docs").glob("*.md"):
+        def guide_link(match):
+            target = match[1]
+            path = (page.parent / urlsplit(target).path).resolve()
+            if not path.is_relative_to(source.resolve()) or not path.is_file():
+                raise ValueError(f"Invalid link in {page.name}: {target}")
+            if path.parent == page.parent.resolve() and path.suffix == ".md":
+                return target
+            root = "raw.githubusercontent.com" if path.suffix == ".zip" else "github.com"
+            prefix = "" if path.suffix == ".zip" else "blob/"
+            relative = path.relative_to(source.resolve()).as_posix()
+            return f"https://{root}/{REPOSITORY}/{prefix}{ref}/{relative}"
+
+        text = re.sub(r"(?<=\]\()((?!https?://)[^\s)]+)(?=\))", guide_link,
+                      page.read_text("utf-8"))
+        page.write_text(text, "utf-8")
 
 
 if __name__ == "__main__":

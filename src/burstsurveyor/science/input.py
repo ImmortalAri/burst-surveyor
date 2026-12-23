@@ -187,6 +187,8 @@ def _inspect(archive, size):
     ]
     if min(endpoints) <= 0 or not all(math.isfinite(x) for x in endpoints):
         raise InputError("Invalid frequency centres")
+    if endpoints[0] == endpoints[1]:
+        raise InputError("Frequency spacing is below floating-point precision")
     return dict(
         shape=list(shape),
         grid=grid,

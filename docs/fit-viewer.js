@@ -46,9 +46,10 @@ if (panels.length > 0) {
 
   function selectFromLink() {
     const active = panels.findIndex(panel => '#' + panel.id === location.hash);
-    selectStage(Math.max(0, active));
+    if (active >= 0 || !location.hash) selectStage(Math.max(0, active));
   }
 
+  selectStage(0);
   selectFromLink();
   window.addEventListener('hashchange', selectFromLink);
 }

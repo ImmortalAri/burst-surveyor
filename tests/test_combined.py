@@ -100,7 +100,7 @@ class CombinedTests(unittest.TestCase):
             numeric=(objective.evaluate(left,2,True)[0]-objective.evaluate(right,2,True)[0])/(4*step)
             self.assertAlmostEqual(g[j],numeric,delta=max(.05,abs(numeric)*.002))
 
-    def _native_gate(self,omit,mode='combined'):
+    def _native_gate(self,omit,mode='combined',parent=None):
         import json,tempfile
         from pathlib import Path
         from unittest.mock import patch
@@ -119,11 +119,25 @@ class CombinedTests(unittest.TestCase):
                 signal=np.zeros_like(actual) if omit else actual
                 np.savez(path,prediction=signal,source_sha256=np.array(entry['source_sha256']),
                          channels=data.indices,frequency=data.e.frequency,time_s=data.t*data.e.coords.dt)
-                return dict(status='provisional',reasons=[],prediction=path.name,prediction_sha256='a'*64)
-            primary=dict(mode=mode,selected={},source_sha256=entry['source_sha256'],grid=entry['grid'])
+                return dict(status='provisional',selected=dict(n=1),reasons=[],prediction=path.name,prediction_sha256='a'*64)
+            primary=dict(mode=mode,selected=dict(n=1),
+                         selection_review=dict(pre_simplification_winner=parent),
+                         source_sha256=entry['source_sha256'],grid=entry['grid'])
             with patch('burstsurveyor.science.fit.finalize',side_effect=fake_finalize):
                 result=export_event(source,primary,artifact,tmp/'export')
             return result,artifact.exists()
+
+    def test_combined_reduction_checks_stored_pixels_against_parent(self):
+        from unittest.mock import patch
+        parent = dict(n=2)
+        with patch('burstsurveyor.science.pulse_coverage.residual_degradation',
+                   return_value=dict(passed=False)) as guard:
+            result, exists = self._native_gate(False, parent=parent)
+        guard.assert_called_once()
+        self.assertIs(guard.call_args.args[1], parent)
+        self.assertTrue(result['native_peak_coverage']['passed'])
+        self.assertEqual(result['status'], 'unresolved')
+        self.assertFalse(exists)
 
     def test_actual_native_omission_cannot_be_published(self):
         result,exists=self._native_gate(True)

@@ -1,127 +1,118 @@
-"""Raw-data review of residual islands and repeatable frequency-dependent amplitudes."""
+"""Conditional residual and parameter checks on a sealed native prediction."""
 
 from pathlib import Path
 import tempfile
 
 import numpy as np
+from scipy.signal import find_peaks
 
 from .batch import verify
-from .review import check_review_grid, find_event, load_for_review, event_mode
+from .component_review import component_review
+from .review import find_event, fit_checks, load_reconstruction
+from ._storage import read
+from .science import circular
+from .science.pulse_coverage import assess_pixels, _smooth
+from .science.residuals import CHECK_FLOOR, discover, evidence
 from .spectral_review import spectral_review
 
 
-def _band_check(data, signal):
-    """Estimate a shrunk amplitude change from one channel split and test on the other."""
-    ids = data.indices
-    folds = np.full(len(data.e.raw), -1, dtype=int)
-    folds[ids] = np.arange(len(ids)) % 2
-    # For each band, fold and noise weight, store sufficient statistics for scaling a fixed pulse.
-    gram, rhs = np.zeros((8, 2, 2)), np.zeros((8, 2, 2))
-    for ii in data.e.tiles(ids):
-        bands = np.minimum(7, (ii * 8) // len(data.e.raw))
-        y = data.e.raw[ii].astype(float) - data.base[ii, None]
-        p = signal[ii].astype(float)
-        p -= p.mean(axis=1, keepdims=True)
-        py, pp = (p * y).sum(axis=1), (p * p).sum(axis=1)
-        for k, weights in enumerate((data.var, data.rms_var)):
-            np.add.at(gram[:, :, k], (bands, folds[ii]), pp / weights[ii])
-            np.add.at(rhs[:, :, k], (bands, folds[ii]), py / weights[ii])
-    changes = []
-    for fit_fold in (0, 1):
-        test = 1 - fit_fold
-        # A fixed ridge penalty shrinks weak-channel estimates towards scale one.
-        scale = np.clip(
-            (rhs[:, fit_fold, 0] + 20.0) / (gram[:, fit_fold, 0] + 20.0), 0.25, 4.0
-        )
-        added = (
-            2 * (scale - 1)[:, None] * rhs[:, test]
-            - (scale**2 - 1)[:, None] * gram[:, test]
-        ).sum(axis=0)
-        changes.append(
-            dict(
-                trained_fold=fit_fold,
-                scales=scale.tolist(),
-                common=float(added[0]),
-                rms=float(added[1]),
-            )
-        )
-    return changes
+def temporal_screen(data, signal):
+    """Check the strongest positive and negative residuals on alternate channels."""
+    train, check = data.indices[::2], data.indices[1::2]
+    if min(len(train), len(check)) < 6:
+        return dict(status="insufficient_channels", windows=[])
+    windows = []
+    for sign, label in ((1, "positive"), (-1, "negative")):
+        window = discover(data, train, signal, sign=sign)
+        if window is None:
+            continue
+        score = evidence(data, check, signal, window)
+        if score is not None and sign * score >= CHECK_FLOOR:
+            windows.append(dict(window, sign=label, check_score=sign * score))
+    return dict(status="screened", windows=windows)
+
+
+def component_omissions(data, signal):
+    """Flag repeated peaks without a nearby model peak after checking residuals."""
+    if signal is None:
+        return dict(status="no_model", missing=[], evidence=[])
+    if len(data.indices) < 12:
+        return dict(status="insufficient_channels", missing=[], evidence=[])
+    periodic = bool(getattr(data, "c", {}).get("periodic"))
+    finder = circular.peaks if periodic else find_peaks
+    coverage = assess_pixels(data, signal)
+    checked, missing, profiles = [], [], {}
+    mask = np.ones(data.e.length, bool)
+    for feature in coverage["missing"]:
+        lo, hi = feature["channel_bins"]
+        if (lo, hi) not in profiles:
+            ids = data.indices[(data.indices >= lo) & (data.indices < hi)]
+            profile = np.zeros(data.e.length)
+            for ii in data.e.tiles(ids):
+                profile += (signal[ii] / data.var[ii, None]).sum(axis=0)
+            profiles[lo, hi] = profile / np.sum(1 / data.var[ids])
+        sigma = feature["smooth_sigma"]
+        model = _smooth(profiles[lo, hi], mask, sigma, periodic)
+        peaks, _ = finder(model, prominence=0.2 * feature["contrast"])
+        center = feature["time_bin"]
+        offsets = circular.distance(peaks, center, data.e.length) if periodic else abs(peaks - center)
+        covered = bool(np.any(offsets <= max(2, 2 * sigma)))
+        scores = [evidence(data, data.indices[f::2], signal, feature) for f in (0, 1)]
+        repeated = all(s is not None and s >= CHECK_FLOOR for s in scores)
+        item = dict(feature, model_peak_present=covered, residual_fold_scores=scores,
+                    omission_alert=not covered and repeated)
+        checked.append(item)
+        if item["omission_alert"]:
+            missing.append(item)
+    return dict(status="checked", missing=missing, evidence=checked,
+                replicated_observed_features=len(coverage["evidence"]))
 
 
 def diagnose(run, event_id, source):
-    """Compare two explanations for a residual on the native grid; leave the fit intact."""
-    run, source = Path(run), Path(source)
+    """Report potential model failures without changing the fit or pulse count."""
+    run = Path(run)
     event = find_event(verify(run), event_id)
     if event["status"] not in {"provisional", "unresolved"}:
-        return dict(
-            event_id=event_id, disposition=event["status"], reasons=event["reasons"]
-        )
+        return dict(event_id=event_id, disposition=event["status"], reasons=event["reasons"])
     with tempfile.TemporaryDirectory() as tmp:
-        data, entry = load_for_review(source, Path(tmp), event["source_sha256"], mode=event_mode(run,event))
-        signal = None
-        if event.get("prediction"):
-            with np.load(run / event["prediction"], allow_pickle=False) as archive:
-                check_review_grid(data, entry, archive)
-                signal = archive["prediction"]
-        return diagnostic_data(event, data, entry, signal)
+        data, entry, native, signal, _ = load_reconstruction(run, event, source, Path(tmp))
 
-
-def diagnostic_data(event, data, entry, signal):
-    """Inspect a verified event already loaded for its diagnostic figure."""
-    from .secondlook import _discovery, _evidence
-    from .triage import temporal_screen, component_omissions
-
-    train, held = data.indices[::2], data.indices[1::2]
-    packet = (
-        _discovery(data, train, signal, event)
-        if min(len(train), len(held)) >= 6
-        else None
-    )
-    check = _evidence(data, held, signal, packet) if packet else None
-    directional = bool(check is not None and check >= 3.0)
-    bands = (
-        _band_check(data, signal)
-        if signal is not None and len(data.indices) >= 12
-        else []
-    )
-    gains = (float(event["gain"] or 0.0), float(event["rms_gain"] or 0.0))
-    spectral = bool(
-        bands
-        and all(
-            r["common"] > max(4.0, 0.0005 * abs(gains[0]))
-            and r["rms"] > max(4.0, 0.0005 * abs(gains[1]))
-            for r in bands
-        )
-    )
-    flags = []
-    if directional:
-        flags.append("positive_residual_island")
-    if spectral:
-        flags.append("frequency_amplitude_structure")
+    checks = fit_checks(event, native, read(run / event["primary_receipt"]))
+    flags = checks["flags"]
+    temporal = temporal_screen(data, signal)
+    for window in temporal["windows"]:
+        flags.append(window["sign"] + "_residual_island")
+    omissions = component_omissions(data, signal)
+    if omissions["missing"]:
+        flags.append("possible_missing_component")
     if data.noise_uncertain:
         flags.append("uncertain_offburst_noise")
-    frequency = spectral_review(data, signal)
-    flags.extend(frequency["flags"])
     screening = getattr(data, "channel_screening", None)
     if screening and screening["status"] == "skipped_safety_cap":
         flags.append("channel_mask_needs_review")
-    omissions = component_omissions(data, signal, event)
-    if omissions["missing"]:
-        flags.append("possible_missing_component")
+    frequency = spectral_review(data, signal)
+    flags.extend(frequency["flags"])
+    geometry = None
+    if signal is not None:
+        offsets = entry.get("channel_time_offset_s")
+        geometry = component_review(
+            native["fitburst_parameters"], data.e.frequency[data.indices], data.t * data.e.coords.dt,
+            periodic=data.c["periodic"],
+            channel_time_offset_s=offsets[data.indices] if offsets is not None else None,
+        )
+        flags.extend(geometry["flags"])
     return dict(
         schema_version=1,
-        event_id=event["id"],
+        event_id=event_id,
         source_sha256=entry["source_sha256"],
         usable_channels=len(data.indices),
         offburst_bins=int(data.noise_time.sum()),
-        flags=flags,
-        temporal_proposal=omissions["missing"][0]["proposal"] if omissions["missing"] else None,
-        residual_proposal=packet if directional else None,
-        check_channel_score=check,
-        band_scaling_diagnostic=bands,
+        **checks,
+        component_review=geometry,
+        scattering_assessment=native.get("scattering_assessment"),
         spectral_diagnostic=frequency,
         channel_screening=screening,
-        temporal_screen=temporal_screen(data, signal),
+        temporal_screen=temporal,
         component_omissions=omissions,
-        note="Cross-channel diagnostics are conditional on the existing fit. Band scales are review evidence only.",
+        note="Checks are conditional on the fitted model. Scores from searched windows are uncalibrated.",
     )

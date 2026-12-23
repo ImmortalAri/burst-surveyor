@@ -13,7 +13,7 @@ from scipy.ndimage import gaussian_filter1d
 
 from .engine import Limit, optimizer
 from .objective import score
-from .refinement import noise_units, select
+from .refinement import select
 from .amplitudes import amplitude_solve
 
 
@@ -144,19 +144,8 @@ def _timed(review, category, action, trial, field):
         review["timing"][category] += elapsed
 
 
-def refine(d, rows, incumbent, residual, deadline, *, units=None):
-    """Return (protected selection, full review), appending completed candidates.
-
-    ``deadline`` is absolute monotonic time. ``residual`` may be a cached exact
-    grouped residual plane, a dict with ``plane``/``peak``, a scalar peak, or None.
-    Four grouped geometry/family trials and at most two native family trials
-    share this deadline in timed callers. Bounded batch fitting passes infinity
-    and uses fixed iteration and work limits.
-    All masks and authoritative weights come from the caller's existing d.
-    """
-    if units is None and d.c.get("penalized_refinement"):
-        units = noise_units(d)
-    timed_families = np.isfinite(deadline) and not d.c.get("periodic")
+def refine(d, rows, incumbent, deadline, *, units):
+    """Screen band-limited seeds, then refit at most two on the native grid."""
     begin = time.monotonic()
     selected = incumbent
     review = dict(
@@ -216,13 +205,7 @@ def refine(d, rows, incumbent, residual, deadline, *, units=None):
         ]
         model = np.sum(planes, axis=0)
         approximate_loss = float(np.sum((d.y - model) ** 2))
-        supplied = residual.get("plane") if isinstance(residual, dict) else residual
-        if isinstance(supplied, np.ndarray) and supplied.shape == d.y.shape:
-            plane = supplied
-            review["residual_source"] = "cached_exact_grouped_plane"
-        else:
-            plane = d.y - model
-            review["residual_source"] = "representative_proxy"
+        plane = d.y - model
         bands = _bands(d)
         widths = _widths(d, incumbent)
         aligned_residual = _align(d, plane, x[5 * n])
@@ -436,12 +419,8 @@ def refine(d, rows, incumbent, residual, deadline, *, units=None):
         best = [r for r in best if r is not None]
         # Preserve a joint split independently of a locally attractive addition.
         # Complete grouped comparisons before spending on original native pixels.
-        grouped_end = begin
-        if timed_families:
-            now = time.monotonic()
-            grouped_end = now + 0.55 * max(0.0, deadline - now)
         promoted = []
-        for index, seed in enumerate(best):
+        for seed in best:
             if time.monotonic() >= deadline:
                 break
             trial = dict(
@@ -452,13 +431,6 @@ def refine(d, rows, incumbent, residual, deadline, *, units=None):
                 status="started",
             )
             trial_begin = time.monotonic()
-            family_deadline = deadline if not timed_families else min(
-                deadline,
-                max(
-                    trial_begin + 0.001,
-                    trial_begin + (grouped_end - trial_begin) / (len(best) - index),
-                ),
-            )
             review["trials"].append(trial)
             try:
                 grouped = _timed(
@@ -472,7 +444,7 @@ def refine(d, rows, incumbent, residual, deadline, *, units=None):
                         np.asarray(seed["x"]),
                         seed["name"],
                         12,
-                        family_deadline,
+                        deadline,
                     ),
                     trial,
                     "grouped_seconds",
@@ -503,15 +475,12 @@ def refine(d, rows, incumbent, residual, deadline, *, units=None):
             for family in (False, True)
         ]
         native_best = [item for item in native_best if item is not None]
-        for index, (grouped, trial) in enumerate(native_best):
+        for grouped, trial in native_best:
             t = time.monotonic()
             if t >= deadline:
                 trial["status"] = "no_native_budget"
                 continue
             native_begin = t
-            family_deadline = deadline if not timed_families else min(
-                deadline, t + (deadline - t) / (len(native_best) - index)
-            )
             try:
                 native = _timed(
                     review,
@@ -524,7 +493,7 @@ def refine(d, rows, incumbent, residual, deadline, *, units=None):
                         np.asarray(grouped["x"]),
                         grouped["name"] + "_native",
                         3,
-                        family_deadline,
+                        deadline,
                     ),
                     trial,
                     "native_seconds",

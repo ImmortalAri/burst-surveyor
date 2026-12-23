@@ -99,53 +99,6 @@ def simplify_training(data,rows,train,features,*,seconds=None):
                 trial_names=trials,failures=failures,stopping_reason=stop,seconds=time.monotonic()-started)
 
 
-def simplify_record(data,record):
-    """One permitted backward follow-up using a sealed forward receipt.
-
-    The caller verifies its parent seal, raw hash and grid. Reuses saved
-    TRAINING candidates, never the full-data winner for held-time scoring.
-    """
-    if (record.get('mode')!='combined' or record.get('simplification_review') or
-            record.get('selection_review',{}).get('simplification_review')):
-        raise ValueError('Expected a combined forward receipt without a prior simplification pass')
-    result=copy.deepcopy(record);started=time.monotonic()
-    if not result.get('selected'):
-        result['simplification_review']=dict(stopping_reason='unresolved_forward_fit',changed=False,seconds=0.)
-        return result
-    data.e.budget.update(record['work'])
-    train=np.arange(data.e.length)%POLICY['cycle_bins']<POLICY['train_bins']
-    expected=record['selection_review']['training_time_bins']
-    if np.flatnonzero(train).tolist()!=expected:raise ValueError('Saved training split changed')
-    features=catalogue(data,train)
-    review=simplify_training(data,result['trials'],train,features)
-    chosen=eligible_select(result['trials'],data,train)
-    review['changed']=False
-    if chosen and chosen['n']<record['selected']['n']:
-        before=time.monotonic()
-        try:
-            final=refit_fixed(data,chosen,iterations=POLICY['final_iterations'],seconds=20.)
-            final.update(validate(data,final,np.ones(data.e.length,bool)))
-            final['coverage']=assess(data,final,catalogue(data))
-            final['background_components']=background_components(data,final)
-            final['pruning_guard']=residual_degradation(data,record['selected'],final)
-            if final['coverage']['passed'] and final['pruning_guard']['passed'] and not final['background_components'] and final['gain']>0 and final['rms_gain']>0:
-                final['selection_validation_loss']=chosen['validation_loss']
-                final['validation_loss']=chosen['validation_loss'];final['validation_gain']=chosen['validation_gain']
-                result['selected']=final;review['changed']=True
-                result['selection_review']['pre_simplification_full_row']=copy.deepcopy(record['selected'])
-                result['selection_review']['validation_winner']=copy.deepcopy(chosen)
-                rd,residual=residual_group(data,final,np.ones(data.e.length,bool))
-                p,q=rd.scan(residual);result['residual_peak']=max(p.score if p else 0,q.score if q else 0)
-            else:review['full_refit_rejection']=dict(coverage=final['coverage'],background=final['background_components'],pruning_guard=final['pruning_guard'])
-        except (Limit,ValueError,RuntimeError,np.linalg.LinAlgError) as exc:
-            review['full_refit_rejection']=str(exc)
-        review['full_refit_seconds']=time.monotonic()-before
-        result['selection_review']['full_data_refit_seconds']+=review['full_refit_seconds']
-    review['seconds']=time.monotonic()-started
-    result['simplification_review']=review;result['work']=dict(data.e.budget)
-    return result
-
-
 def fit(data,source_sha256):
     started=time.monotonic();deadline=started+POLICY['max_search_seconds']
     train=np.arange(data.e.length)%POLICY['cycle_bins']<POLICY['train_bins']

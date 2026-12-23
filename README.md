@@ -1,55 +1,31 @@
-# burst surveyor
+# Burst Surveyor
 
-burst surveyor automatically fits dedispersed radio bursts and folded pulsar profiles. It estimates starting parameters from the observed intensity, compares models with different component counts and with or without scattering, and exports the selected model on the original frequency and time grid. The default burst fit uses a bin-integrated pulse model. [FitBurst](https://github.com/CHIMEFRB/fitburst) is available for reference exports and is required for folded pulsar and experimental spectral modes.
+Burst Surveyor fits dedispersed radio bursts on their frequency–time grid. It searches full-band and sub-band profiles, fits overlapping Gaussian or scattered pulses and saves a reconstruction and residual diagnostics. The default search runs on a CPU with NumPy and SciPy. It uses its own pulse integrals and optimizer.
 
-## Fit an observation
+**A fitted component is a model term.** To test whether fewer arrivals suffice, the search lets each pulse change brightness across the band. Weak neighbors can still disappear, and drift or unresolved dispersion can look like extra pulses or scattering.
 
-Install burst surveyor from PyPI in a fresh environment with standard 64-bit CPython 3.12 through 3.15.
+## Run the simulated example
 
-```sh
-python -m pip install burst-surveyor
-```
-
-Run the bundled two-pulse example to write the observation to disk, fit it, and verify the output.
+From this checkout in a fresh 64-bit CPython 3.12–3.15 environment, run
 
 ```sh
+python -m pip install -c constraints.txt .
 burstsurveyor example two-pulse.npz
-burstsurveyor fit two-pulse.npz run
+burstsurveyor fit two-pulse.npz run --workers 1
 burstsurveyor verify run
+burstsurveyor review run --sample-clean 1
 ```
 
-See the [installation guide](docs/guide.md#installation) for source installs, release wheels and optional FitBurst support.
+The two fitted arrivals should be near 24.5 and 36.5 ms at 600 MHz. Open `run/results.json` for the component count, scores and file paths. Verification checks file integrity. Inspect the residuals before using a fit.
 
-The fit recovers two components near 24.5 and 36.5 ms and selects zero scattering. `run/results.json` records the component count, scores and path to the reconstruction. To fit your own data, replace `two-pulse.npz` with an [observation in NPZ format](docs/reference.md) or a directory of observations. Use a new output directory for each run. The default burst fit uses [measured channel time offsets](docs/reference.md#channel-timing) when the input supplies them.
+[![Simulated burst, fitted dynamic spectrum and residual](examples/two-pulse-fit.png)](examples/README.md)
 
-## How the fit works
+- [Use your own observations](docs/guide.md) and check [array formats and units](docs/reference.md).
+- Follow the [two-pulse example](examples/README.md) or open `docs/index.html` locally.
+- Read the [model and selection equations](docs/methods.md) and [paired validation results](docs/validation.md).
 
-For a burst, the search looks for peaks in full-band and sub-band profiles and jointly fits Gaussian pulses to the dynamic spectrum, with and without a scattering tail. When the fit uses several components, the default also tries merging nearby terms and dropping weak ones. It chooses the smallest tested model that preserves the observed peaks, retains enough reconstruction gain and predicts the pulse shape on held-out time samples. Separate arrivals supported across frequency channels are protected.
-
-The [methods walkthrough](docs/methods.md) explains the starting guesses, scoring and stopping rules. The [selection guide](docs/selection.md) covers each fitting mode, and the [validation results](docs/validation.md) use public CHIME/FRB Catalog 2 intensity data.
-
-## Simulated examples
-
-Both observations are generated from simulated pulses and noise. [Browse the walkthroughs](https://immortalari.github.io/burst-surveyor/) or [run the examples locally](examples/README.md).
-
-### Selecting a two-pulse fit
-
-The search finds both peaks and selects two components with zero scattering. Follow the observation, the one-component trial, and the residuals that distinguish it from the selected model. [Open the two-pulse walkthrough](https://immortalari.github.io/burst-surveyor/two-pulse.html)
-
-[![Simulated two-pulse observation, selected model, and residuals.](examples/two-pulse-fit.png)](https://immortalari.github.io/burst-surveyor/two-pulse.html)
-
-### Resolving blended peaks with rescue
-
-The default fit blends the simulated peaks at 21.5 and 25.5 ms. The targeted refit separates them and reduces the error on two sets of held-out channels. [Open the rescue walkthrough](https://immortalari.github.io/burst-surveyor/rescue.html)
-
-[![Simulated rescue example with the observed profile, default and rescue fits, and their residuals.](examples/route-rescue-crowded-fit.png)](https://immortalari.github.io/burst-surveyor/rescue.html)
-
-## Reviewing fits
-
-Use [`prepare`](docs/guide.md#figures-and-residuals) to generate figures and screen for possible missed components. You can inspect the results yourself or use the [optional AI-assisted review instructions](docs/ai-assisted-review/README.md).
-
-For a completed bounded fit, [`route-rescue`](docs/selection.md#opt-in-rescue-routing) can try one targeted refit when the observed residual supports it.
+Folded pulsar profiles, experimental spectral searches and the reference exporter require the optional [FitBurst installation](docs/guide.md#installation). The default burst search uses channel centres. It does not correct unresolved intra-channel smearing or provide calibrated parameter intervals.
 
 ## Citation
 
-If you publish results obtained with burst surveyor, cite [the software](CITATION.cff) and [Fonseca et al. (2024)](https://doi.org/10.3847/1538-4365/ad27d6).
+Cite [Burst Surveyor](CITATION.cff) with the revision used. The pulse and spectral conventions follow [Fonseca et al. (2024)](https://doi.org/10.3847/1538-4365/ad27d6). See the [upstream attribution](vendor/NOTICE.md) and [MIT license](LICENSE).

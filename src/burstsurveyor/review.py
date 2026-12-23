@@ -1,13 +1,10 @@
 """Build a review queue or render an observed spectrum, model and residual."""
 
-import json
 from pathlib import Path
 import tempfile
 import time
 
-
-def _read(path):
-    return json.loads(path.read_text(encoding="utf-8"))
+from ._storage import read, sha256
 
 
 def find_event(summary, event_id):
@@ -17,40 +14,52 @@ def find_event(summary, event_id):
     raise ValueError(f"Unknown event ID {event_id!r}. See results.json.")
 
 
-def queue(run, summary=None, *, sample_clean=0):
+def fit_checks(event, native, primary):
+    """Check the actual export. A preliminary reduction can fail native checks."""
+    flags = []
+    if event["status"] != "provisional":
+        flags.append(event["status"])
+    peak = event.get("residual_peak")
+    if peak is not None and peak >= 6:
+        flags.append("residual_peak")
+    chosen = native.get("analytic_incumbent") or native.get("selected") or {}
+    termination = chosen.get("termination")
+    if termination in {"wall_limit", "work_limit", "iteration_limit"}:
+        flags.append("budget_limited")
+    if termination == "stalled":
+        flags.append("stalled")
+    if chosen.get("active_bounds"):
+        flags.append("parameter_boundary")
+    temporal = (primary.get("bounded_review") or {}).get("temporal_selection", {})
+    if native.get("rejected_reduction"):
+        flags.append("reconstruction_requires_extra_terms")
+    if temporal.get("status") == "incomplete":
+        flags.append("incomplete_count_search")
+    return dict(flags=flags, termination=termination)
+
+
+def queue(run, *, sample_clean=0):
     """Report reasons to inspect a result. Flags indicate questions, not probabilities."""
     from .batch import verify
 
     run = Path(run)
-    if summary is None:
-        summary = verify(run)
+    summary = verify(run)
     if type(sample_clean) is not int or sample_clean < 0:
         raise ValueError("The unflagged sample size must be a nonnegative integer")
     rows, controls = [], []
     for event in summary["events"]:
-        flags = []
-        peak = event.get("residual_peak")
-        if event["status"] != "provisional":
-            flags.append(event["status"])
-        if peak is not None and peak >= 6:
-            flags.append("residual_peak")
-        if event.get("primary_receipt") and event["status"] == "provisional":
-            primary = _read(run / event["primary_receipt"])
-            chosen = primary.get("selected") or {}
-            if chosen.get("termination") in {"wall_limit", "work_limit"}:
-                flags.append("budget_limited")
-            if chosen.get("active_bounds"):
-                flags.append("parameter_boundary")
+        native = read(run / event["native_receipt"])
+        checks = fit_checks(event, native, read(run / event["primary_receipt"]))
         item = dict(
             id=event["id"],
             input_name=event["input_name"],
             source_sha256=event["source_sha256"],
-            flags=flags,
-            residual_peak=peak,
+            **checks,
+            residual_peak=event.get("residual_peak"),
             status=event["status"],
             reasons=event.get("reasons", []),
         )
-        if flags:
+        if checks["flags"]:
             rows.append(item)
         elif sample_clean:
             controls.append(dict(item, flags=["audit_sample"]))
@@ -67,18 +76,12 @@ def queue(run, summary=None, *, sample_clean=0):
     )
 
 
-def event_mode(run, event):
-    primary = event.get("primary_receipt")
-    return _read(Path(run)/primary).get("mode", "bounded") if primary else "bounded"
-
-
-def load_for_review(path, scratch, source_hash, *, wait_seconds=30, mode="bounded"):
-
-    from ._dispatch import MIB, estimate_bytes, memory_budget
+def load_for_review(path, scratch, source_hash, *, mode="bounded"):
+    from ._dispatch import MEMORY_WAIT_SECONDS, MIB, estimate_bytes, memory_budget
     from .science import inspect_npz, load_event
 
     needed = estimate_bytes(inspect_npz(path))
-    deadline = time.monotonic() + wait_seconds
+    deadline = time.monotonic() + MEMORY_WAIT_SECONDS
     while memory_budget() < needed:
         if time.monotonic() >= deadline:
             raise RuntimeError(
@@ -91,30 +94,23 @@ def load_for_review(path, scratch, source_hash, *, wait_seconds=30, mode="bounde
     return data, entry
 
 
-def _plot_source(run, event, alternative):
-    from ._storage import read, sha256
-    from .secondlook import verify_second_look
+def load_reconstruction(run, event, source, scratch):
+    """Pair a verified event with the exact native data and saved prediction."""
+    import numpy as np
 
-    digest = path = None
-    selection = "baseline"
-    if alternative is not None:
-        alternative = Path(alternative)
-        seal = verify_second_look(run, alternative)
-        if event["id"] not in {r["id"] for r in seal["events"]}:
-            raise ValueError("Event is absent from this second look")
-        folder = alternative / event["id"]
-        decision = read(folder / "decision.json")
-        if decision["status"] == "provisional_challenger":
-            path, digest = folder / "challenger.npz", decision["prediction_sha256"]
-            selection = "challenger"
-    if path is None and event.get("prediction"):
-        path = run / event["prediction"]
-        digest = read(run / event["native_receipt"])["prediction_sha256"]
-    if path is None and event["status"] != "unresolved":
+    if event["status"] not in {"provisional", "unresolved"}:
         raise ValueError(f"Event has no usable reconstruction ({event['status']})")
-    if path is not None and sha256(path) != digest:
-        raise ValueError("Changed upstream artifact")
-    return selection, path, digest
+    mode = read(run / "manifest.json")["method"]["policy"]["mode"]
+    data, entry = load_for_review(source, scratch, event["source_sha256"], mode=mode)
+    native = read(run / event["native_receipt"])
+    if not event.get("prediction"):
+        return data, entry, native, None, data.base
+    path = run / event["prediction"]
+    if sha256(path) != native["prediction_sha256"]:
+        raise ValueError("Changed native prediction")
+    with np.load(path, allow_pickle=False) as archive:
+        check_review_grid(data, entry, archive)
+        return data, entry, native, archive["prediction"], archive["baseline"]
 
 
 def _display_data(data, entry, signal, baseline):
@@ -149,7 +145,7 @@ def _display_data(data, entry, signal, baseline):
     )
 
 
-def _render(view, event, selected, destination):
+def _render(view, event, destination):
     import os
     import numpy as np
     from matplotlib import colormaps, rc_context
@@ -227,9 +223,7 @@ def _render(view, event, selected, destination):
         fig.colorbar(
             mesh, cax=fig.add_subplot(grid[1, -1]), label="Signal / channel noise"
         )
-        suffix = "  ·  challenger" if selected == "challenger" else ""
-        if not modeled:
-            suffix = "  ·  no supported model"
+        suffix = "" if modeled else "  ·  no supported model"
         fig.suptitle(event["input_name"] + suffix, fontsize=13)
         # Exclusive atomic publication keeps interrupted or competing writers out.
         with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
@@ -246,8 +240,14 @@ def check_review_grid(data, entry, archive):
     """Never apply new masks or weights silently to an older sealed prediction."""
     import numpy as np
 
-    if (str(archive["source_sha256"]) != entry["source_sha256"]
+    offsets = getattr(data.e.coords, "channel_time_offset_bins", None)
+    if ((offsets is not None) != ("channel_time_offset_s" in archive)
+            or (offsets is not None and not np.array_equal(
+                archive["channel_time_offset_s"], offsets * data.e.coords.dt
+            ))
+            or str(archive["source_sha256"]) != entry["source_sha256"]
             or not np.array_equal(archive["channels"], data.indices)
+            or not np.array_equal(archive["offburst_time_mask"], data.noise_time)
             or not np.array_equal(archive["frequency"], data.e.frequency)
             or not np.array_equal(archive["time_s"], data.t * data.e.coords.dt)
             or any(not np.array_equal(archive[key][data.indices], values[data.indices])
@@ -255,39 +255,22 @@ def check_review_grid(data, entry, archive):
         raise ValueError("Published model and original grid, mask or noise differ")
 
 
-def plot_verified_event(
-    run, event, source, destination, *, alternative=None, review_data=None
-):
+def plot_verified_event(run, event, source, destination):
     """Render one previously verified summary event and return its figure provenance."""
-    import numpy as np
-    from ._storage import sha256
-
     run, source, destination = Path(run), Path(source), Path(destination)
     if destination.suffix.lower() != ".png" or destination.exists():
         raise ValueError("Choose a new output filename ending in .png")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    selection, artifact, digest = _plot_source(run, event, alternative)
     with tempfile.TemporaryDirectory(dir=destination.parent) as scratch:
-        if review_data is None:
-            data, entry = load_for_review(source, Path(scratch), event["source_sha256"], mode=event_mode(run,event))
-        else:
-            data, entry = review_data[:2]
-            if entry["source_sha256"] != event["source_sha256"]:
-                raise ValueError("Review data does not match the sealed event")
-        signal, baseline = None, data.base
-        if artifact is not None:
-            with np.load(artifact, allow_pickle=False) as z:
-                check_review_grid(data, entry, z)
-                signal, baseline = z["prediction"], z["baseline"]
+        data, entry, native, signal, baseline = load_reconstruction(run, event, source, Path(scratch))
         view = _display_data(data, entry, signal, baseline)
-        limit = _render(view, event, selection, destination)
+        limit = _render(view, event, destination)
         return dict(
             id=event["id"],
             file=destination.name,
             figure_sha256=sha256(destination),
             source_sha256=entry["source_sha256"],
-            prediction_sha256=digest,
-            selected=selection,
+            prediction_sha256=native.get("prediction_sha256"),
             has_model=signal is not None,
             shape=list(data.e.raw.shape),
             grid=entry["grid"],
@@ -295,15 +278,15 @@ def plot_verified_event(
             color_limit=limit,
             time_bins_per_display_bin=view["time_step"],
             channels_per_display_bin=view["freq_step"],
-            normalization="Subtract profiled baseline. Spectra use channel noise units; profile uses inverse-variance weights in input units.",
+            normalization="Spectra show baseline-subtracted channel noise units. The profile uses inverse-variance weights in input units.",
         )
 
 
-def plot_event(run, event_id, source, destination, *, alternative=None):
+def plot_event(run, event_id, source, destination):
     """Render an event from a verified run and return the output PNG path."""
     from .batch import verify
 
     run = Path(run)
     event = find_event(verify(run), event_id)
-    plot_verified_event(run, event, source, destination, alternative=alternative)
+    plot_verified_event(run, event, source, destination)
     return Path(destination)

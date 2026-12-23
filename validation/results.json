@@ -1,0 +1,440 @@
+{
+  "before": {
+    "counts": {
+      "events": 130,
+      "exact": 89,
+      "exact_localized": 83,
+      "over": 41,
+      "under": 0,
+      "unresolved": 0,
+      "true_pulses": 190,
+      "matched_pulses": 183,
+      "single_splits": 36
+    },
+    "accepted": 130,
+    "matched_arrival_abs_error_bins": {
+      "median": 0.078468,
+      "p95": 0.44279
+    },
+    "matched_sigma_abs_error_bins": {
+      "median": 0.066225,
+      "p95": 0.445955
+    },
+    "residual_dm_abs_error_pc_cm3": {
+      "median": 0.016782,
+      "p95": 0.255453
+    },
+    "scattering": {
+      "positive_cases": 10,
+      "selected_when_positive": 10,
+      "abs_error_bins_when_positive": {
+        "median": 0.210215,
+        "p95": 0.59078
+      },
+      "zero_cases": 120,
+      "selected_when_zero": 19,
+      "spurious_tau_bins": {
+        "median": 1.815223,
+        "p95": 2.850655
+      },
+      "spurious_tau_at_least_one_bin": 10
+    },
+    "relative_signal_error": {
+      "median": 0.059009,
+      "p95": 0.457511
+    },
+    "normalized_residual_rms": {
+      "median": 0.995283,
+      "p95": 1.03352
+    },
+    "max_abs_residual_profile": {
+      "median": 2.735024,
+      "p95": 3.560258
+    },
+    "analytic_stops": {
+      "small_training_gain": 93,
+      "projected_gradient": 27,
+      "iteration_limit": 10
+    },
+    "active_bounds_events": 7,
+    "runtime": {
+      "measured": 130,
+      "fit_wall_s": {
+        "median": 0.452723,
+        "p95": 0.896872
+      },
+      "fit_and_export_wall_s": {
+        "median": 0.510774,
+        "p95": 0.951192
+      }
+    },
+    "memory": {
+      "workers": 2,
+      "max_worker_peak_MiB": 105.863
+    },
+    "by_case": {
+      "smooth": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 0
+      },
+      "ripple": {
+        "events": 10,
+        "exact": 0,
+        "exact_localized": 0,
+        "over": 10,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 10
+      },
+      "two_lobes": {
+        "events": 10,
+        "exact": 0,
+        "exact_localized": 0,
+        "over": 10,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 10
+      },
+      "scintillation": {
+        "events": 10,
+        "exact": 3,
+        "exact_localized": 3,
+        "over": 7,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 7
+      },
+      "low_snr": {
+        "events": 10,
+        "exact": 7,
+        "exact_localized": 6,
+        "over": 3,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 9,
+        "single_splits": 3
+      },
+      "scattered": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 0
+      },
+      "smeared": {
+        "events": 10,
+        "exact": 5,
+        "exact_localized": 0,
+        "over": 5,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 4,
+        "single_splits": 5
+      },
+      "masked": {
+        "events": 10,
+        "exact": 9,
+        "exact_localized": 9,
+        "over": 1,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 1
+      },
+      "separated": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 20,
+        "matched_pulses": 20,
+        "single_splits": 0
+      },
+      "overlap": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 20,
+        "matched_pulses": 20,
+        "single_splits": 0
+      },
+      "different_bands": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 20,
+        "matched_pulses": 20,
+        "single_splits": 0
+      },
+      "weak": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 20,
+        "matched_pulses": 20,
+        "single_splits": 0
+      },
+      "triple": {
+        "events": 10,
+        "exact": 5,
+        "exact_localized": 5,
+        "over": 5,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 30,
+        "matched_pulses": 30,
+        "single_splits": 0
+      }
+    }
+  },
+  "after": {
+    "counts": {
+      "events": 130,
+      "exact": 115,
+      "exact_localized": 112,
+      "over": 15,
+      "under": 0,
+      "unresolved": 0,
+      "true_pulses": 190,
+      "matched_pulses": 186,
+      "single_splits": 13
+    },
+    "accepted": 130,
+    "matched_arrival_abs_error_bins": {
+      "median": 0.065411,
+      "p95": 0.566924
+    },
+    "matched_sigma_abs_error_bins": {
+      "median": 0.067515,
+      "p95": 0.442409
+    },
+    "residual_dm_abs_error_pc_cm3": {
+      "median": 0.012491,
+      "p95": 0.195693
+    },
+    "scattering": {
+      "positive_cases": 10,
+      "selected_when_positive": 10,
+      "abs_error_bins_when_positive": {
+        "median": 0.210215,
+        "p95": 0.59078
+      },
+      "zero_cases": 120,
+      "selected_when_zero": 12,
+      "spurious_tau_bins": {
+        "median": 1.83123,
+        "p95": 2.733381
+      },
+      "spurious_tau_at_least_one_bin": 9
+    },
+    "relative_signal_error": {
+      "median": 0.066624,
+      "p95": 0.29891
+    },
+    "normalized_residual_rms": {
+      "median": 0.993333,
+      "p95": 1.018659
+    },
+    "max_abs_residual_profile": {
+      "median": 2.729717,
+      "p95": 3.549218
+    },
+    "analytic_stops": {
+      "small_training_gain": 87,
+      "projected_gradient": 41,
+      "iteration_limit": 2
+    },
+    "active_bounds_events": 1,
+    "runtime": {
+      "measured": 130,
+      "fit_wall_s": {
+        "median": 0.354391,
+        "p95": 0.587068
+      },
+      "fit_and_export_wall_s": {
+        "median": 0.421804,
+        "p95": 0.677162
+      }
+    },
+    "memory": {
+      "workers": 2,
+      "max_worker_peak_MiB": 105.656
+    },
+    "by_case": {
+      "smooth": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 0
+      },
+      "ripple": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 0
+      },
+      "two_lobes": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 0
+      },
+      "scintillation": {
+        "events": 10,
+        "exact": 9,
+        "exact_localized": 9,
+        "over": 1,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 1
+      },
+      "low_snr": {
+        "events": 10,
+        "exact": 6,
+        "exact_localized": 6,
+        "over": 4,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 4
+      },
+      "scattered": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 0
+      },
+      "smeared": {
+        "events": 10,
+        "exact": 3,
+        "exact_localized": 0,
+        "over": 7,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 6,
+        "single_splits": 7
+      },
+      "masked": {
+        "events": 10,
+        "exact": 9,
+        "exact_localized": 9,
+        "over": 1,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 10,
+        "matched_pulses": 10,
+        "single_splits": 1
+      },
+      "separated": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 20,
+        "matched_pulses": 20,
+        "single_splits": 0
+      },
+      "overlap": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 20,
+        "matched_pulses": 20,
+        "single_splits": 0
+      },
+      "different_bands": {
+        "events": 10,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 20,
+        "matched_pulses": 20,
+        "single_splits": 0
+      },
+      "weak": {
+        "events": 10,
+        "exact": 9,
+        "exact_localized": 9,
+        "over": 1,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 20,
+        "matched_pulses": 20,
+        "single_splits": 0
+      },
+      "triple": {
+        "events": 10,
+        "exact": 9,
+        "exact_localized": 9,
+        "over": 1,
+        "under": 0,
+        "unresolved": 0,
+        "true_pulses": 30,
+        "matched_pulses": 30,
+        "single_splits": 0
+      }
+    }
+  }
+}

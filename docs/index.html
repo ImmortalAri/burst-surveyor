@@ -1,35 +1,49 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>burst surveyor</title>
-<link rel="stylesheet" href="fit-viewer.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Two pulses in a simulated burst | Burst Surveyor</title>
+  <link rel="stylesheet" href="fit-viewer.css">
+  <script src="fit-viewer.js" defer></script>
 </head>
 <body>
-<nav aria-label="Site navigation">
-  <a class="site-name" href="./" aria-current="page">burst surveyor</a>
-  <a href="https://github.com/immortalari/burst-surveyor">GitHub</a>
+<nav aria-label="Project">
+  <a class="site-name" href="https://github.com/ImmortalAri/burst-surveyor">Burst Surveyor</a>
+  <a href="#reproduce">Reproduce this fit</a>
 </nav>
 <main>
-<h1>Synthetic fit examples</h1>
-<p class="intro">Step through the simulated observations, fitted models, and residuals to see how burst surveyor chooses a reconstruction.</p>
-<div class="example-grid">
-  <a class="example" href="two-pulse.html" aria-labelledby="two-pulse-title">
-    <img src="figures/two-pulse-views/observation.png" width="1080" height="600" alt="">
-    <div class="example-text">
-      <h2 id="two-pulse-title">Two-pulse fit</h2>
-      <p>Compare a single scattered pulse with the selected two-component fit and see which signal remains in each residual.</p>
-    </div>
-  </a>
-  <a class="example" href="rescue.html" aria-labelledby="rescue-title">
-    <img src="figures/route-rescue-views/observation.png" width="1080" height="600" alt="">
-    <div class="example-text">
-      <h2 id="rescue-title">Crowded-pulse rescue</h2>
-      <p>See where a five-component fit blends two simulated peaks and how a targeted joint refit separates them.</p>
-    </div>
-  </a>
-</div>
+  <h1>Two pulses in a simulated burst</h1>
+  <p class="intro">Compare the residuals after fitting one and two components. Each view shows the inverse-variance weighted profile above the dynamic spectrum. The axes and colour scale stay fixed.</p>
+  <section data-fit-viewer aria-label="Fitting stages">
+    <figure id="observation" data-stage="Observation">
+      <img src="figures/two-pulse-views/observation.png" width="1080" height="600" alt="Two peaks at 24.5 and 36.5 ms. The later pulse is fainter and concentrated in the lower part of the band.">
+      <figcaption><strong>Observation.</strong> The first injected pulse peaks near 640 MHz at 24.5 ms. The weaker pulse peaks near 490 MHz at 36.5 ms.</figcaption>
+    </figure>
+    <figure id="single" data-stage="One component">
+      <img src="figures/two-pulse-views/one-component.png" width="1080" height="600" alt="A single model pulse near 24.5 ms, brightest around 640 MHz.">
+      <figcaption><strong>One component.</strong> The best recorded single-pulse trial fits the brighter peak. It reduces the weighted squared error by 5,417.76 compared with a constant baseline per channel.</figcaption>
+    </figure>
+    <figure id="single-residual" data-stage="First residual">
+      <img src="figures/two-pulse-views/one-component-residual.png" width="1080" height="600" alt="A red patch at 36.5 ms and 490 MHz coincides with a peak in the residual profile.">
+      <figcaption><strong>Residual after one component.</strong> Subtracting the trial leaves a positive patch near 36.5 ms and 490 MHz. It coincides with the second injection.</figcaption>
+    </figure>
+    <figure id="pair" data-stage="Two components">
+      <img src="figures/two-pulse-views/two-components.png" width="1080" height="600" alt="Two model pulses with different arrival times and frequency ranges.">
+      <figcaption><strong>Selected fit.</strong> Two unscattered Gaussians reduce the weighted squared error by 7,085.71. At 600 MHz their fitted arrival times are 24.49 and 36.58 ms.</figcaption>
+    </figure>
+    <figure id="pair-residual" data-stage="Final residual">
+      <img src="figures/two-pulse-views/two-component-residual.png" width="1080" height="600" alt="The bright low-frequency patch has disappeared. The remaining residuals fluctuate around zero.">
+      <figcaption><strong>Residual after two components.</strong> The later peak has disappeared. Here we know the injected count. For real bursts a small residual alone cannot establish how many pulses arrived.</figcaption>
+    </figure>
+  </section>
+  <section id="reproduce">
+    <h2>Reproduce this fit</h2>
+    <p>With Burst Surveyor installed, run these commands from the repository root using a new output directory. The last command checks the result and replaces the example figures.</p>
+    <pre><code>burstsurveyor fit examples/two-pulse.npz example-run --workers 1
+burstsurveyor verify example-run
+python examples/render_synthetic_examples.py example-run</code></pre>
+  </section>
 </main>
 </body>
 </html>

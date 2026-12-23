@@ -1,15 +1,17 @@
 """Regression tests for pulse selection through the standard fit and native export."""
 import json
+from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 import numpy as np
+from scipy.stats import exponnorm
 
 from burstsurveyor.science.fit import export_event, fit_event, load_event
-from burstsurveyor.science.model import pulse, scattered_edge
-from burstsurveyor.science.temporal_selection import _peak_bins
+from burstsurveyor.science.model import pulse
+from burstsurveyor.science.temporal_selection import _profile
 
 
 def observation(directory, arrivals, seed):
@@ -26,15 +28,78 @@ def observation(directory, arrivals, seed):
 
 
 class TemporalSelectionTests(unittest.TestCase):
-    def test_scattered_peak_matches_the_native_bin_maximum(self):
-        bins = np.arange(-20, 140)
-        for sigma, tau in [(.15, .02), (.55, 14.), (2.3, 8.), (13., .04), (4., 34.)]:
-            for t0 in [-1.4, 37.25, 46.7]:
-                with self.subTest(sigma=sigma, tau=tau, t0=t0):
-                    row = dict(n=1, scatter=True, x=[0., t0, np.log(sigma), 0., 0., 0., np.log(tau)])
-                    edges = np.arange(bins[0]-.5, bins[-1]+1.) - t0
-                    reference = np.diff(scattered_edge(edges, sigma, tau)[0])
-                    self.assertEqual(_peak_bins(row)[0], bins[np.argmax(reference)])
+    def test_validation_amplitude_does_not_see_held_channel(self):
+        with TemporaryDirectory() as folder:
+            data, _ = load_event(observation(folder, [36.], 1), folder)
+            row = dict(n=1, scatter=False, x=[0., 36., np.log(2.5), 0., 0., 0.])
+            bands = np.array_split(np.arange(len(data.indices)), 4)
+            _, prediction = _profile(data, row, bands)
+            data.e.raw[data.indices[0], 36] += 200
+            _, changed = _profile(data, row, bands)
+            np.testing.assert_array_equal(changed[::2], prediction[::2])
+            self.assertGreater(changed[1, 0], prediction[1, 0])
+
+    def test_two_bright_bands_are_not_two_arrivals(self):
+        with TemporaryDirectory() as folder:
+            t = np.arange(128)
+            b = np.linspace(-1, 1, 64)
+            spectra = np.exp(-.5*((np.abs(b)-.55)/.15)**2)
+            raw = np.random.default_rng(39).normal(size=(len(b), len(t)))
+            raw += 8*spectra[:, None]*np.exp(-.5*((t-46)/2.)**2)
+            path = Path(folder)/"example.npz"
+            grid = dict(res_time=.001, res_freq=6.25, freqs_bin0=400., times_bin0=0., is_dedispersed=True)
+            np.savez(path, data_full=raw, metadata=json.dumps(grid))
+            result = fit_event(path, None)
+            self.assertEqual(result["selected"]["n"], 1)
+            self.assertEqual(result["selected"]["model"], "channel-amplitudes-v1")
+            self.assertFalse(result["selected"]["scatter"])
+            for backend in ["internal"] + (["fitburst"] if find_spec("fitburst") else []):
+                out = Path(folder)/f"{backend}.npz"
+                native = export_event(path, result, out, None, exporter=backend)
+                self.assertEqual(native["status"], "provisional", native["reasons"])
+                self.assertEqual(native["selected"]["n"], 1)
+                self.assertAlmostEqual(native["selected"]["x"][1], 46., delta=.4)
+                with np.load(out) as a:
+                    self.assertTrue(np.all(a["channel_amplitudes"] >= 0))
+                    self.assertEqual(a["channel_amplitudes"].shape, (64, 1))
+                    self.assertLess(np.std(raw-a["prediction"]), 1.05)
+
+    def test_blended_pulses_occupying_different_bands(self):
+        with TemporaryDirectory() as folder:
+            t = np.arange(144)
+            b = np.linspace(-1, 1, 64)
+            raw = np.random.default_rng(847).normal(size=(len(b), len(t)))
+            for center, peak in [(48., -.48), (51.4, .48)]:
+                spectrum = np.exp(-.5*((b-peak)/.33)**2)
+                raw += 6*spectrum[:, None]*np.exp(-.5*((t-center)/2.)**2)
+            path = Path(folder)/"blended.npz"
+            grid = dict(res_time=.001, res_freq=6.25, freqs_bin0=400., times_bin0=0., is_dedispersed=True)
+            np.savez(path, data_full=raw, metadata=json.dumps(grid))
+            fit = fit_event(path, None)
+            self.assertEqual(fit["selected"]["n"], 2)
+            np.testing.assert_allclose(fit["selected"]["x"][1:10:5], [48.,51.4], atol=.5)
+
+    def test_tail_injected_by_independent_cdf(self):
+        with TemporaryDirectory() as folder:
+            freq = 400. + 6.25*(.5 + np.arange(64))
+            sigma, tau, arrival, dm = 2., 6., 46.2, .12
+            delay = dm/2.41e-4*(freq**-2 - 600.**-2)/.001
+            edges = np.arange(193)-.5
+            shape = tau/sigma*(freq/600.)**-4
+            cdf = exponnorm.cdf((edges[None, :]-arrival-delay[:, None])/sigma, shape[:, None])
+            raw = np.random.default_rng(382).normal(size=(64, 192)) + 48*np.diff(cdf,axis=1)
+            path = Path(folder)/"tail.npz"
+            grid = dict(res_time=.001, res_freq=6.25, freqs_bin0=400., times_bin0=0., is_dedispersed=True)
+            np.savez(path, data_full=raw, metadata=json.dumps(grid))
+            fit = fit_event(path, None)
+            native = export_event(path, fit, Path(folder)/"pred.npz", None)
+            self.assertEqual(native["status"], "provisional")
+            self.assertEqual(native["selected"]["n"], 1)
+            self.assertTrue(native["selected"]["scatter"])
+            physical = native["fitburst_parameters"]
+            self.assertAlmostEqual(physical["arrival_time"][0]*1000, arrival, delta=.5)
+            self.assertAlmostEqual(physical["scattering_timescale"][0]*1000, tau, delta=1.)
+            self.assertAlmostEqual(physical["dm"][0], dm, delta=.05)
 
     def test_default_refits_one_temporal_component_per_injected_pulse(self):
         for arrivals, seed in [([36.], 1), ([36., 63.], 10)]:

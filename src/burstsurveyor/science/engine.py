@@ -46,7 +46,15 @@ class Event:
         self.frequency = (
             grid["freqs_bin0"] + (np.arange(len(raw)) + 0.5) * grid["res_freq"]
         )
-        self.coords = Coordinates(self.frequency, grid["res_time"], self.frequency)
+        if not np.isfinite(grid["res_time"]) or grid["res_time"] <= 0:
+            raise InputError("Invalid time spacing")
+        if np.any(np.diff(self.frequency) == 0) or not np.isfinite(self.frequency).all():
+            raise InputError("Frequency channels must have distinct finite centres")
+        try:
+            with np.errstate(all="raise"):
+                self.coords = Coordinates(self.frequency, grid["res_time"], self.frequency)
+        except FloatingPointError as exc:
+            raise InputError("Invalid dispersion or scattering frequency grid") from exc
         if config.get("periodic", False):
             period = grid.get("period_s")
             if period is None or not np.isclose(period, self.length * grid["res_time"], rtol=1e-9, atol=0):
@@ -77,114 +85,68 @@ class Template:
 
 
 class Data:
-    def __init__(self, event, train, held, blocks, channels=None):
-        self.e, self.c = (event, event.config)
-        self.train, self.held, self.blocks = (train, held, blocks)
-        self.t = np.flatnonzero(train).astype(float)
-        self.ht = np.flatnonzero(held).astype(float)
-        if len(self.t) < self.c["min_train"]:
-            raise InputError("Too few training time bins")
-        adjacent = np.flatnonzero(np.diff(self.t) == 1)
-        if len(adjacent) < 4:
-            raise InputError("Too few consecutive training time bins for channel noise")
-        raw = event.raw
-        self.base = np.full(len(raw), np.nan)
-        variance = np.full(len(raw), np.nan)
-        centered_sum = np.zeros(event.length)
-        for ii in event.tiles(np.arange(len(raw)) if channels is None else channels):
-            y = raw[np.ix_(ii, train)].astype(float)
-            good = np.isfinite(y).all(axis=1) & (np.ptp(y, axis=1) > 0)
-            y = y[good]
-            if not len(y):
-                continue
-            d = y[:, adjacent + 1] - y[:, adjacent]
-            mad = 1.4826 * np.median(abs(d - np.median(d, axis=1)[:, None]), axis=1)
-            std = np.std(d, axis=1)
-            variance[ii[good]] = np.where(mad > 0, mad, std) ** 2 / 2
-            self.base[ii[good]] = y.mean(axis=1)
-            centered_sum[train] += np.sum(y - np.median(y, axis=1)[:, None], axis=0)
-        self.indices = np.flatnonzero(np.isfinite(variance) & (variance > 0))
-        if len(self.indices) < self.c["min_channels"]:
-            raise InputError("Too few finite varying training channels")
-        split_profile = centered_sum[train] / len(self.indices)
-        med = np.median(split_profile)
-        spread = 1.4826 * np.median(abs(split_profile - med))
-        # Weakly exclude bright training bins from the noise estimate. No held pixel
-        # is read, even when estimating the shape of the pulse or its support.
-        noise_time = np.zeros(event.length, bool)
-        noise_time[train] = split_profile <= med + max(
-            2.8 * spread, 0.035 * np.ptp(split_profile)
-        )
-        adjacent_off = np.flatnonzero(noise_time[1:] & noise_time[:-1])
-        self.off_pairs = len(adjacent_off)
-        rho_values = []
-        if len(adjacent_off) >= self.c["min_noise_pairs"]:
-            for ii in event.tiles(self.indices):
-                left = raw[np.ix_(ii, adjacent_off)].astype(float)
-                right = raw[np.ix_(ii, adjacent_off + 1)].astype(float)
-                dif = right - left
-                mad = 1.4826 * np.median(
-                    abs(dif - np.median(dif, axis=1)[:, None]), axis=1
-                )
-                valid = mad > 0
-                variance[ii[valid]] = mad[valid] ** 2 / 2
-                a = left - np.median(left, axis=1)[:, None]
-                b = right - np.median(right, axis=1)[:, None]
-                bound = 4 * np.sqrt(variance[ii, None])
-                a, b = (np.clip(a, -bound, bound), np.clip(b, -bound, bound))
+    """One grouped view and one set of noise estimates for all fit stages."""
+
+    def __init__(self, event, ids, var, off):
+        self.e, self.c = event, event.config
+        self.indices, self.var = ids, var
+        self.sqrt_weight = 1 / np.sqrt(var)
+        self.train = np.ones(event.length, bool)
+        self.t = np.arange(event.length, dtype=float)
+        self.noise_time = np.zeros(event.length, bool)
+        self.noise_time[off] = True
+        self.base = np.full(len(event.raw), np.nan)
+        for ii in event.tiles(ids):
+            self.base[ii] = event.raw[ii].mean(axis=1, dtype=float)
+        labels = ids // event.group_size
+        self.group_labels, starts, inverse = np.unique(labels, return_index=True, return_inverse=True)
+        self.groups = np.split(ids, starts[1:])
+        self.lookup = np.full(len(event.raw), -1, int)
+        self.lookup[ids] = inverse
+        self.group_norm = np.sqrt(np.bincount(inverse, weights=1 / var[ids]))
+        self.reps = []
+        self.y = np.empty((len(self.groups), event.length))
+        for g, ii in enumerate(self.groups):
+            w = 1 / var[ii]
+            f = event.frequency[ii]
+            self.reps.append(ii[np.argmin(abs(f - np.average(f, weights=w)))])
+            self.y[g] = w @ (event.raw[ii] - self.base[ii, None]) / self.group_norm[g]
+        self.reps = np.asarray(self.reps)
+        self.profile = self.group_norm @ self.y / np.sum(self.group_norm**2)
+        self.noise_scale = float(np.sqrt(np.median(var[ids])))
+        self.fluence_scale = max(self.noise_scale, float(np.max(self.profile)))
+        self._noise_correlations()
+
+    def _noise_correlations(self):
+        adjacent = self.noise_time & np.roll(self.noise_time, -1)
+        if not self.c.get("periodic"):
+            adjacent[-1] = False
+        left = np.flatnonzero(adjacent)
+        right = (left + 1) % self.e.length
+        self.off_pairs = len(left)
+        self.rho = self.rho_freq = 0.0
+        if self.off_pairs >= self.c["min_noise_pairs"]:
+            correlations = []
+            for ii in self.e.tiles(self.indices):
+                # Use the final channel mask and off-burst variances. Clip only
+                # for estimating the nuisance correlation, never the fit.
+                bound = 4 * np.sqrt(self.var[ii, None])
+                a = self.e.raw[np.ix_(ii, left)].astype(float)
+                b = self.e.raw[np.ix_(ii, right)].astype(float)
+                for array in (a, b):
+                    array -= np.median(array, axis=1, keepdims=True)
+                    np.clip(array, -bound, bound, out=array)
                 num = np.sum(a * b, axis=1)
                 den = np.sqrt(np.sum(a * a, axis=1) * np.sum(b * b, axis=1))
-                rho_values.extend(
-                    np.divide(num, den, out=np.zeros_like(num), where=den > 0)
-                )
-        self.rho = (
-            float(np.clip(np.median(rho_values), 0.0, self.c["max_noise_rho"]))
-            if rho_values
-            else 0.0
-        )
-        self.noise_time = noise_time
-        variance /= 1 - self.rho
-        pool = float(np.median(variance[self.indices]))
-        shrink = len(adjacent) / (len(adjacent) + self.c["noise_prior"])
-        self.var = np.maximum(
-            shrink * variance + (1 - shrink) * pool, pool * self.c["noise_floor"]
-        )
-        self.sqrt_weight = 1 / np.sqrt(self.var)
-        labels = self.indices // event.group_size
-        self.groups = np.split(self.indices, np.flatnonzero(np.diff(labels)) + 1)
-        self.group_labels = labels[np.r_[0, np.flatnonzero(np.diff(labels)) + 1]]
-        self.lookup = np.full(len(raw), -1, dtype=int)
-        self.lookup[self.indices] = np.searchsorted(self.group_labels, labels)
-        self.group_norm = np.sqrt(
-            np.bincount(self.lookup[self.indices], weights=1 / self.var[self.indices])
-        )
-        self.reps = []
-        self.y = np.empty((len(self.groups), len(self.t)))
-        for g, ii in enumerate(self.groups):
-            weights = 1 / self.var[ii]
-            freq = event.frequency[ii]
-            self.reps.append(
-                ii[np.argmin(abs(freq - np.average(freq, weights=weights)))]
-            )
-            y = raw[np.ix_(ii, train)] - self.base[ii, None]
-            self.y[g] = weights @ y / self.group_norm[g]
-        self.reps = np.asarray(self.reps)
-        self.rho_freq = 0.0
+                correlations.extend(np.divide(num, den, out=np.zeros_like(num), where=den > 0))
+            self.rho = float(np.clip(np.median(correlations), 0.0, self.c["max_noise_rho"]))
         pairs = np.diff(self.group_labels) == 1
-        if np.any(pairs) and noise_time.sum() >= 8:
-            yoff = self.y[:, noise_time[train]]
-            yoff -= np.median(yoff, axis=1)[:, None]
+        if np.any(pairs) and self.noise_time.sum() >= self.c["min_noise_pairs"]:
+            yoff = self.y[:, self.noise_time]
+            yoff -= np.median(yoff, axis=1, keepdims=True)
             self.rho_freq = float(
                 np.clip(correlation(yoff[:-1][pairs], yoff[1:][pairs]), 0.0, 0.65)
             )
-        self.noise_scale = np.sqrt(pool)
-        self.profile = self.group_norm @ self.y / np.sum(self.group_norm**2)
-        positive_peak = max(float(np.max(self.profile)), self.noise_scale * 0.015)
-        self.fluence_scale = max(self.noise_scale, positive_peak)
-        self.block_ids = np.unique(blocks[held])
-        self.frequency_test = None
-        self.evaluations = 0
-        self.native_work = 0
 
     def scan(self, residual):
         """Search both signs using rectangular templates and empirical noise scales."""
@@ -277,7 +239,6 @@ class Data:
         return self.y - pred
 
     def bounds(self, n, scatter):
-        scale = np.log(self.fluence_scale)
         length = self.e.length
         dm_bins = (
             self.c["max_dm"]
@@ -354,12 +315,8 @@ class Data:
         return np.mean(values, axis=0), np.mean(gradients, axis=0) if derivative else None
 
     def evaluation(self, x, n, scatter, native, derivative):
-        self.evaluations += 1
         self.e.budget["evaluations"] += 1
         if native:
-            self.native_work += (
-                len(self.indices) * len(self.t) * (n if derivative else 1)
-            )
             self.e.budget["native_work"] += (
                 len(self.indices) * len(self.t) * (n if derivative else 1)
             )

@@ -1,79 +1,71 @@
-# Using burst surveyor
+# Running a fit
 
 ## Installation
 
-Use a fresh environment with standard 64-bit CPython 3.12 through 3.15. Install from PyPI and check the default burst exporter.
+Use a fresh environment with standard 64-bit CPython 3.12 through 3.15. From the checkout, install the local revision and check the runtime.
 
 ```sh
-python -m pip install burst-surveyor
+python -m pip install -c constraints.txt .
 python -m burstsurveyor doctor
 ```
 
-The [GitHub releases](https://github.com/immortalari/burst-surveyor/releases) include tested dependency constraints and the optional FitBurst wheel. For the current release, install the default package with these constraints.
+To add the optional FitBurst renderer, use the pinned wheel that ships with the source. The default fit does not import FitBurst.
 
 ```sh
-python -m pip install -c https://github.com/immortalari/burst-surveyor/releases/latest/download/constraints.txt burst-surveyor
-```
-
-Folded pulsars, experimental spectral modes and reference exports require FitBurst. Install the optional dependencies with the FitBurst wheel from the same release.
-
-```sh
-python -m pip install -c https://github.com/immortalari/burst-surveyor/releases/latest/download/constraints.txt "burst-surveyor[fitburst]" https://github.com/immortalari/burst-surveyor/releases/latest/download/fitburst-0.1.0-py3-none-any.whl
+python vendor/verify.py
+python -m pip install -c constraints.txt --find-links vendor ".[fitburst]"
 python -m burstsurveyor doctor --exporter fitburst
 ```
 
-From a source checkout, use `python -m pip install -c constraints.txt .` to run that revision. Use `python -m pip install -c constraints.txt --find-links vendor ".[fitburst]"` for both exporters.
-
-## Fit an observation
-
-For a directory, `fit` and `prepare` size the worker pool from the pending observations, CPU allocation and available memory. Use `--workers N` to set a process limit. Each fit uses one numerical thread.
+## Fit and inspect
 
 ```sh
 burstsurveyor example two-pulse.npz
-burstsurveyor fit two-pulse.npz run
+burstsurveyor inspect two-pulse.npz
+burstsurveyor fit two-pulse.npz run --workers 1
 burstsurveyor verify run
+burstsurveyor review run --sample-clean 1
+burstsurveyor diagnose run --event 179014e0591b80d892ece0ac --input two-pulse.npz
+burstsurveyor plot run --event 179014e0591b80d892ece0ac --input two-pulse.npz --out fit.png
 ```
 
-The default mode fits dedispersed bursts without periodic wrapping. Supply one [NPZ file](reference.md) or a directory of NPZ files and a new output directory. To resume an interrupted run, repeat the original command with `--resume`.
+Event IDs depend on the filename. For another [observation](reference.md) or a directory of NPZ files, use a fresh output path and read the IDs from `run/results.json`. Keep the original inputs. To continue an interrupted batch, repeat the same fit command with `--resume` using the same inputs, software and worker policy. `verify` checks the recorded files and hashes. It cannot establish fit quality.
 
-The bounded fit requires a larger gain to add a component near another arrival. Use `--unpenalized-refinement` with `fit` or `prepare` to use the earlier, more sensitive rule. New bounded runs record the choice in `results.json` under `refinement_mode`. [False splits and weak-pair recovery](validation.md#component-counts)
+The Python entry points are `burstsurveyor.fit(inputs, output, workers="auto")` and `burstsurveyor.verify(output)`. Put calls inside an `if __name__ == "__main__":` guard in scripts that spawn workers.
 
-`run/results.json` contains one entry per observation. For an exported fit, the entry gives the component count, scattering model, fit scores and path to the prediction NPZ. Modeled intensity is `prediction + baseline[:, None]` on the original pixels. An entry without an export records the status and reasons. The [reference](reference.md#export) describes the arrays and units.
+## Read a result
 
-For the bundled example, the two-component reconstruction is shown in the [fit gallery](../examples/README.md#bundled-two-pulse-example). To plot the exported fit from this run, use the event ID from `results.json`.
+```python
+import json
+from pathlib import Path
+import numpy as np
 
-```sh
-python -m burstsurveyor plot run --event 179014e0591b80d892ece0ac --input two-pulse.npz --out two-pulse-fit.png
+run = Path("run")
+event = json.loads((run / "results.json").read_text())["events"][0]
+if event["status"] != "provisional":
+    raise RuntimeError(event["reasons"])
+primary = json.loads((run / event["primary_receipt"]).read_text())
+native = json.loads((run / event["native_receipt"]).read_text())
+print(native["fitburst_parameters"]["arrival_time"])  # seconds from nominal sample zero
+print((primary.get("bounded_review") or {}).get("temporal_selection"))
+with np.load(run / event["prediction"], allow_pickle=False) as saved:
+    model = saved["prediction"] + saved["baseline"][:, None]
+    usable = saved["channel_mask"]
 ```
 
-## Folded pulsar profiles
+Check the selected native parameters, off-burst mask, and positive and negative residuals in several bands. A limit or stall can leave a useful provisional model without numerical convergence. Inspect the width and scattering time relative to the bin duration, search for clipped tails and check whether the reference frequency lies inside the emitting band. A low whole-window error can hide substantial local errors. A clean review queue gives no completeness guarantee.
 
-For a profile covering one complete rotation, include the period in seconds as `period_s` in the acquisition metadata and select [pulsar mode](selection.md#pulsar-profiles).
+## Other modes
 
-```sh
-python -m burstsurveyor fit folded-profile.npz pulsar-run --mode pulsar
-```
+| Command option | Purpose |
+| --- | --- |
+| `--exporter fitburst` | Render the bounded solution with a pinned FitBurst build and compare it with the analytic prediction. |
+| `--mode pulsar` | Fit exactly one folded period using circular discovery, translated pulse tails and a conditional scattering profile. Requires `period_s`. |
+| `--mode scintillation` | Experimental fit with nonnegative amplitudes per channel and component. Predicts held time samples. |
+| `--mode combined` | Experimental comparison of smooth and flexible spectra with extra peak checks. |
 
-## Figures and residuals
+All four options require the reference installation. Non-default modes require a shared time axis and use time limits. Their candidate sets can depend on machine load. The [validation](validation.md) applies to default burst fits.
 
-To generate figures and screen the residuals as part of a fit, use `prepare` with a new working directory.
+## Changes from the previous interface
 
-```sh
-python -m burstsurveyor prepare two-pulse.npz review-run
-```
-
-Open `review-run/review/review.html` to inspect the observed spectrum, pulse profile, fitted reconstruction and residuals. In bounded mode, `prepare` can test one additional component per event when a peak is missing from the fit and leaves positive residuals in both channel folds. The queue shows the selected reconstruction after the follow-up. The initial fit is in `review-run/fit`. Resume interrupted preparation with the same arguments and `--resume`.
-
-For a completed `fit` run, [triage](review-queue.md#existing-runs) generates a review queue without refitting. To record inspection decisions and produce `report.csv` and `report.json` for a prepared run, follow the [review procedure](review-queue.md#record-an-inspection). Observations and generated reports stay local.
-
-## Scores and interpretation
-
-In `results.json`, `gain` is the decrease in weighted squared error relative to a constant intensity per channel. `rms_gain` uses alternate RMS weights. The [catalog validation](validation.md#reconstruction) divides the decrease by the baseline error on the common comparison pixels. A bounded rescue requires temporal evidence, a separate channel check and improvement in both scores on the exported pixels.
-
-Components can overlap, and their count is not a count of physical pulses. Width, residual DM, scattering and intrinsic shape can trade off, so retaining a reconstruction does not establish unique physical parameters or calibrated uncertainties. Human fits are useful comparisons, not definitive ground truth.
-
-## Further details
-
-- [Input format and exported arrays](reference.md)
-- [Review priorities and triage of existing runs](review-queue.md)
-- [Pulsar and experimental selection modes](selection.md)
+The supported workflow is `fit`, `verify`, `review`, `diagnose` and `plot`. Automated review sessions, the ranked HTML queue, external challenges, targeted rescue commands and the unpenalized switch were retired. Diagnosis never changes the fit. For plots, diagnosis and exact reproduction of older runs, use the original revision and recorded dependencies. A sealed run can pass integrity verification while its old noise arrays fail the current review grid checks. This branch changes count selection, channel screening, RMS weighting and the possible spectral representation of a bounded result.

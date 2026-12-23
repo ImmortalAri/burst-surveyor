@@ -10,38 +10,44 @@ SQRT_2PI = np.sqrt(2 * np.pi)
 SQRT_2 = np.sqrt(2.0)
 
 
-def gaussian_edge(v, sigma):
+def gaussian_edge(v, sigma, derivative=True):
     z = v / sigma
+    cdf = ndtr(z)
+    if not derivative:
+        return (cdf,)
     density = np.exp(-0.5 * z * z) / SQRT_2PI
-    return (ndtr(z), density / sigma, -z * density)
+    return cdf, density / sigma, -z * density
 
 
-def scattered_edge(v, sigma, tau):
+def scattered_edge(v, sigma, tau, derivative=True):
+    """CDF and partials with respect to v, log sigma and log tau."""
     z = v / sigma
     r = np.broadcast_to(sigma / tau, z.shape)
-    small = r > 55
-    # In the narrow-exponential limit use its first two moments. At the
-    # transition, the omitted standardized third cumulant is below 1.3e-5.
-    regular_r = np.minimum(r, 55.0)
-    u = regular_r - z
+    u = r - z
     positive = u >= 0
     density = np.exp(-0.5 * z * z) / SQRT_2PI
+    # The scaled complementary error function avoids overflow even for
+    # arbitrarily short tails. For u < 0 the original exponent is negative.
     term = np.empty_like(z)
     term[positive] = SQRT_2PI / 2 * density[positive] * erfcx(u[positive] / SQRT_2)
     term[~positive] = np.exp(
-        0.5 * regular_r[~positive] ** 2 - z[~positive] * regular_r[~positive]
+        r[~positive] * (0.5 * r[~positive] - z[~positive])
     ) * ndtr(-u[~positive])
     cdf = ndtr(z) - term
-    dv = term * regular_r / sigma
-    ds = regular_r * (density - regular_r * term)
-    dtau = -ds - z * regular_r * term
-    if np.any(small):
-        tb = np.broadcast_to(tau, z.shape)[small]
-        eff = np.hypot(sigma, tb)
-        cdf[small], dv[small], ds_eff = gaussian_edge(v[small] - tb, eff)
-        ds[small] = ds_eff * (sigma / eff) ** 2
-        dtau[small] = -tb * dv[small] + ds_eff * (tb / eff) ** 2
-    return (cdf, dv, ds, dtau)
+    if not derivative:
+        return (cdf,)
+    dv = term / tau
+    ds = r * (density - r * term)
+    dtau = -ds - z * r * term
+    # When tau/sigma is tiny, the two O(1) terms in dtau cancel.
+    # Expand -E[s*phi(z-s/r)]/r for s ~ Exp(1) to O(r^-2). The O(r^-3)
+    # truncation is smaller than O(r*eps) roundoff beyond eps^(-1/4).
+    short = r > 8192
+    if np.any(short):
+        h = 1 / r[short]
+        dtau[short] = -density[short] * h * (1 + 2 * z[short] * h)
+        ds[short] = -v[short] * dv[short] - dtau[short]
+    return cdf, dv, ds, dtau
 
 
 class Coordinates:
@@ -50,6 +56,8 @@ class Coordinates:
         self.dt = dt
         self.z = np.log(frequency / REFERENCE_MHZ) / LOG_FREQUENCY_SCALE
         self.inverse_square_span = float(np.ptp(full_frequency ** (-2)))
+        if not np.isfinite(self.inverse_square_span) or self.inverse_square_span <= 0:
+            raise ValueError("Degenerate dispersion grid")
         self.dispersion = (
             frequency ** (-2) - REFERENCE_MHZ ** (-2)
         ) / self.inverse_square_span
@@ -86,6 +94,12 @@ def _linear_pulse(x, n, scatter, coords, channels, t, derivative=False, group_of
     elif hasattr(coords, "channel_time_offset_bins"):
         delay = delay - coords.channel_time_offset_bins[channels]
     tau = (np.exp(x[-1]) * coords.tau_ratio[channels])[:, None] if scatter else None
+    edge = scattered_edge if scatter else gaussian_edge
+    shared_edges = len(t) and np.all(np.diff(t) == 1)
+    if shared_edges:
+        edges = np.empty(n_time + 1)
+        edges[:-1] = t - 0.5
+        edges[-1] = t[-1] + 0.5
     for i, (log_fluence, arrival, log_sigma, slope, curvature) in enumerate(
         x[: 5 * n].reshape(n, 5)
     ):
@@ -100,13 +114,16 @@ def _linear_pulse(x, n, scatter, coords, channels, t, derivative=False, group_of
         )
         if a == b:
             continue
-        v = t[None, a:b] - centres[:, None]
-        if scatter:
-            hi = scattered_edge(v + 0.5, sigma, tau)
-            lo = scattered_edge(v - 0.5, sigma, tau)
+        params = (sigma, tau, derivative) if scatter else (sigma, derivative)
+        if shared_edges:
+            values = edge(edges[None, a:b+1] - centres[:, None], *params)
+            hi = tuple(x[:, 1:] for x in values)
+            lo = tuple(x[:, :-1] for x in values)
         else:
-            hi = gaussian_edge(v + 0.5, sigma)
-            lo = gaussian_edge(v - 0.5, sigma)
+            # Held-time validation can leave gaps between samples.
+            v = t[None, a:b] - centres[:, None]
+            hi = edge(v + 0.5, *params)
+            lo = edge(v - 0.5, *params)
         fluence = np.exp(log_fluence + slope * z + curvature * z * z)[:, None]
         piece = fluence * (hi[0] - lo[0])
         result[:, a:b] += piece

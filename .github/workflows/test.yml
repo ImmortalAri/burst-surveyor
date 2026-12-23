@@ -50,8 +50,10 @@ jobs:
               assert studies.isdisjoint(Path(n).name for n in archive.namelist())
           with tarfile.open(source) as archive:
               paths = {n.partition('/')[2] for n in archive.getnames()}
-              assert {'examples/two-pulse.npz', 'examples/route-rescue-crowded.npz',
-                      'vendor/fitburst-0.1.0-py3-none-any.whl', 'docs/guide.md'} <= paths
+              assert {'examples/two-pulse.npz', 'examples/expected.json',
+                      'vendor/fitburst-0.1.0-py3-none-any.whl', 'docs/methods.md', 'docs/validation.md',
+                      'validation/injections.py', 'validation/legacy.py', 'validation/measure.py',
+                      'validation/summarize.py', 'validation/interleave.py', 'validation/results.json'} <= paths
               assert studies.isdisjoint(Path(n).name for n in paths)
               assert {p.as_posix() for p in Path('tests').rglob('*') if p.is_file()} <= paths
       - uses: actions/upload-artifact@v4
@@ -101,8 +103,11 @@ jobs:
       - name: Run the default regression suite
         run: |
           burstsurveyor example two-pulse.npz
-          burstsurveyor prepare two-pulse.npz review-run
-          burstsurveyor verify review-run/fit
+          burstsurveyor inspect two-pulse.npz
+          burstsurveyor review run --sample-clean 1
+          event=$(python -c 'import json, sys; sys.stdout.write(json.load(open("run/results.json"))["events"][0]["id"])')
+          burstsurveyor diagnose run --event "$event" --input "$TEST_SOURCE/examples/two-pulse.npz"
+          burstsurveyor plot run --event "$event" --input "$TEST_SOURCE/examples/two-pulse.npz" --out example.png
           cd "$TEST_SOURCE"
           python -m pytest -q
       - name: Test optional FitBurst installation and reference export

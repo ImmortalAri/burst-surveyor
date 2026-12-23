@@ -3,18 +3,14 @@
 import numpy as np
 
 
-def valid_channels(raw, *, periodic=False):
+def valid_channels(raw):
     """Identify usable channels before estimating noise or screening mask neighbors."""
     valid = np.zeros(len(raw), dtype=bool)
     for start in range(0, len(raw), 32):
         block = raw[start : start + 32]
-        # Direct comparison avoids integer overflow in a peak-to-peak subtraction.
+        # A zero mean is allowed after baseline subtraction. Direct comparison
+        # avoids integer overflow in a peak-to-peak subtraction.
         good = np.isfinite(block).all(axis=1) & np.any(block != block[:, :1], axis=1)
-        if not periodic:
-            # The burst mask convention excludes signed sums of zero. Folded
-            # profiles may have had their phase mean subtracted in each channel.
-            dtype = float if np.issubdtype(block.dtype, np.integer) else None
-            good &= np.sum(block, axis=1, dtype=dtype) != 0
         valid[start : start + len(block)] = good
     return valid
 
@@ -53,7 +49,7 @@ def _evidence(values, off, adjacent, quarter):
     )
 
 
-def screen_mask_neighbors(raw, off, *, uncertain=False, periodic=False):
+def screen_mask_neighbors(raw, off, *, uncertain=False):
     """Return ``(extra_channel_ids, receipt)`` without modifying data or masks.
 
     ``off`` must come from the existing raw-only off-burst estimator on the
@@ -113,7 +109,7 @@ def screen_mask_neighbors(raw, off, *, uncertain=False, periodic=False):
     ):
         receipt["status"] = "skipped_insufficient_offburst"
         return empty, receipt
-    valid = valid_channels(raw, periodic=periodic)
+    valid = valid_channels(raw)
     receipt["original_usable_channels"] = int(valid.sum())
     neighbors = np.zeros(len(raw), bool)
     for offset in range(1, policy["neighbor_distance"] + 1):

@@ -9,7 +9,7 @@ from .model import pulse
 
 
 def _noise_estimate(raw, channels=None, *, periodic=False):
-    good = valid_channels(raw, periodic=periodic)
+    good = valid_channels(raw)
     if channels is not None:
         mask = np.zeros(len(raw), bool)
         mask[channels] = True
@@ -39,10 +39,15 @@ def _noise_estimate(raw, channels=None, *, periodic=False):
     rms = var.copy()
     for ii in np.array_split(ids, max(1, int(np.ceil(len(ids) / 32)))):
         var[ii] = np.var(raw[np.ix_(ii, off)], axis=1, ddof=1, dtype=float)
-        rms[ii] = np.mean((raw[ii] if periodic else raw[ii, :-1]).astype(float) ** 2, axis=1)
-    pool = np.median(var[ids][var[ids] > 0])
-    if not np.isfinite(pool):
+        # Alternate weighting includes the pulse but removes the fitted
+        # constant channel intercept. Every observed bin contributes.
+        rms[ii] = np.var(raw[ii], axis=1, dtype=float)
+    if not np.isfinite(var[ids]).all() or not np.isfinite(rms[ids]).all():
+        raise InputError("Nonfinite channel noise")
+    positive = var[ids][var[ids] > 0]
+    if not len(positive) or np.any(rms[ids] <= 0):
         raise InputError("Cannot estimate positive channel noise")
+    pool = np.median(positive)
     shrink = len(off) / (len(off) + 20)
     var[ids] = np.maximum(shrink * var[ids] + (1 - shrink) * pool, pool * 0.0001)
     rms[ids] = np.maximum(rms[ids], np.median(rms[ids]) * 0.0001)
@@ -51,7 +56,7 @@ def _noise_estimate(raw, channels=None, *, periodic=False):
 
 def reporting_noise(raw, channels=None, *, return_audit=False, periodic=False):
     initial = _noise_estimate(raw, periodic=periodic)
-    extra, audit = screen_mask_neighbors(raw, initial[3], uncertain=initial[4], periodic=periodic)
+    extra, audit = screen_mask_neighbors(raw, initial[3], uncertain=initial[4])
     ids = np.setdiff1d(initial[0], extra, assume_unique=True)
     if channels is not None:
         ids = np.intersect1d(ids, channels)
@@ -68,46 +73,19 @@ class ReconstructionData(Data):
         if origin:
             event = Event(np.roll(event.raw, -origin, axis=1), event.grid, event.config)
             event.budget = original.budget
-        self._initialize(event, channels)
+        ids, var, self.rms_var, off, self.noise_uncertain, self.channel_screening = reporting_noise(
+            event.raw, channels, return_audit=True, periodic=periodic
+        )
+        super().__init__(event, ids, var, off)
         self.e = original
         if origin:
             for key in ('y', 'profile', 'noise_time'):
                 setattr(self, key, np.roll(getattr(self, key), origin, axis=-1))
         self.phase_origin_bins = origin
         if periodic:
-            self.off_pairs = int(np.sum(self.noise_time & np.roll(self.noise_time, 1)))
             self.channel_screening = dict(self.channel_screening, phase_origin_bins=origin,
                 coordinate_system="canonical circular phase for screening; native phase for pixels")
 
-    def _initialize(self, event, channels):
-        train = np.ones(event.length, bool)
-        super().__init__(event, train, ~train, np.arange(event.length) // 4, channels)
-        ids, var, rms, off, uncertain, self.channel_screening = reporting_noise(
-            event.raw, channels, return_audit=True, periodic=bool(event.config.get("periodic"))
-        )
-        self.indices, self.var, self.rms_var = (ids, var, rms)
-        self.sqrt_weight = 1 / np.sqrt(var)
-        self.noise_uncertain = uncertain
-        self.noise_time = np.zeros(event.length, bool)
-        self.noise_time[off] = True
-        self.off_pairs = int(np.sum(self.noise_time[1:] & self.noise_time[:-1]))
-        self.base = np.full(len(event.raw), np.nan)
-        for ii in event.tiles(ids):
-            self.base[ii] = event.raw[ii].mean(axis=1, dtype=float)
-        labels = ids // event.group_size
-        self.groups = np.split(ids, np.flatnonzero(np.diff(labels)) + 1)
-        self.group_labels = labels[np.r_[0, np.flatnonzero(np.diff(labels)) + 1]]
-        self.lookup = np.full(len(event.raw), -1, int)
-        self.lookup[ids] = np.searchsorted(self.group_labels, labels)
-        self.group_norm = np.sqrt(np.bincount(self.lookup[ids], weights=1 / var[ids]))
-        self.reps = []
-        self.y = np.empty((len(self.groups), event.length))
-        for g, ii in enumerate(self.groups):
-            w = 1 / var[ii]
-            f = event.frequency[ii]
-            self.reps.append(ii[np.argmin(abs(f - np.average(f, weights=w)))])
-            self.y[g] = w @ (event.raw[ii] - self.base[ii, None]) / self.group_norm[g]
-        self.reps = np.asarray(self.reps)
         offsets = getattr(event.coords, "channel_time_offset_bins", None)
         if offsets is not None and np.any(offsets):
             # The coarse objective fits grouped pixels. Average four equal-weight
@@ -119,11 +97,6 @@ class ReconstructionData(Data):
                 cdf = (np.cumsum(weights) - 0.5 * weights) / weights.sum()
                 self.group_phases[:, k] = np.interp(
                     [0.125, 0.375, 0.625, 0.875], cdf, offsets[sorted_channels])
-        self.profile = self.group_norm @ self.y / np.sum(self.group_norm**2)
-        self.noise_scale = (
-            float(np.sqrt(pool)) if (pool := np.median(var[ids])) > 0 else 1.0
-        )
-        self.fluence_scale = max(self.noise_scale, float(np.max(self.profile)))
 
 
 def predict(d, r, ii):

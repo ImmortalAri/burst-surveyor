@@ -8,16 +8,6 @@ from scipy.optimize import linear_sum_assignment
 from .proposals import choose_single_ceiling, parameter_key, simplicity_tolerance
 
 
-def resolve_refinement(mode, penalized_refinement):
-    if penalized_refinement is None:
-        return mode == "bounded"
-    if not isinstance(penalized_refinement, bool):
-        raise ValueError("penalized_refinement must be a boolean")
-    if penalized_refinement and mode != "bounded":
-        raise ValueError("Penalized refinement requires bounded mode")
-    return penalized_refinement
-
-
 def noise_units(data):
     """Estimate the gain from fitting one noise degree of freedom under each weighting."""
     off = data.y[:, data.noise_time]

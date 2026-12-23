@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "burst-surveyor"
-version = "0.5.2"
+version = "0.6.0.dev0"
 authors = [{name = "Ari Polterovich"}]
 description = "Automated morphology fitting of radio bursts and folded pulsar profiles"
 readme = "README.md"
@@ -46,5 +46,4 @@ namespaces = false
 burstsurveyor = ["science/*.json", "data/*.json"]
 
 [tool.setuptools.data-files]
-"share/burst-surveyor/docs" = ["docs/methods.md", "docs/reference.md", "docs/review-queue.md", "docs/selection.md", "docs/guide.md", "docs/validation.md"]
-"share/burst-surveyor/docs/ai-assisted-review" = ["docs/ai-assisted-review/README.md"]
+"share/burst-surveyor/docs" = ["docs/*.md"]

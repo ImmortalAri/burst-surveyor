@@ -5,8 +5,8 @@ import numpy as np
 from .science.model import DISPERSION_SECONDS_MHZ2
 
 
-def component_review(parameters, frequency, time_s, *, periodic=False):
-    """Inspect official FitBurst parameters on the actual usable native grid.
+def component_review(parameters, frequency, time_s, *, periodic=False, channel_time_offset_s=None):
+    """Inspect the stored model parameters on the usable native grid.
 
     Arrival parameters are Gaussian centers, before scattering, in seconds.
     Frequency is in MHz; dm is the residual DM of the dedispersed export.
@@ -17,6 +17,9 @@ def component_review(parameters, frequency, time_s, *, periodic=False):
             or time.ndim != 1 or len(time) < 2 or not np.isfinite(time).all()
             or not np.all(np.diff(time) > 0)):
         raise ValueError("Component review requires positive frequencies and ordered native times")
+    offsets = np.zeros_like(freq) if channel_time_offset_s is None else np.asarray(channel_time_offset_s)
+    if offsets.shape != freq.shape or not np.isfinite(offsets).all():
+        raise ValueError("Expected one finite time offset per usable channel")
     dt = float(np.median(np.diff(time)))
     if not np.allclose(np.diff(time), dt, rtol=1e-7, atol=1e-12):
         raise ValueError("Component review requires uniformly spaced native times")
@@ -35,6 +38,7 @@ def component_review(parameters, frequency, time_s, *, periodic=False):
     arrival, sigma, ref = vector("arrival_time"), vector("burst_width"), vector("ref_freq")
     dm, dm_index = vector("dm", 0.0), vector("dm_index", -2.0)
     tau = vector("scattering_timescale", 0.0)
+    scattering_index = vector("scattering_index", -4.0)
     slope, running = vector("spectral_index", 0.0), vector("spectral_running", 0.0)
     if np.any(sigma <= 0) or np.any(ref <= 0) or np.any(tau < 0):
         raise ValueError("Invalid component width, reference frequency, or scattering")
@@ -45,15 +49,19 @@ def component_review(parameters, frequency, time_s, *, periodic=False):
         )
         if not np.isfinite(centers).all():
             raise ValueError("Nonfinite dispersed component arrival")
-        outside = not periodic and bool(np.all(centers < first) or np.all(centers > last))
+        # Crop edges vary with channel timestamps. The reported arrival range
+        # remains in physical time relative to the reference sample.
+        sample_centers = centers - offsets
+        tails = tau[j] * (freq / ref[j]) ** scattering_index[j]
+        outside = not periodic and bool(np.all((sample_centers < first) | (sample_centers > last)))
         broad_edge = outside and sigma[j] >= duration / 4
         geometry = ["broad_edge_component"] if broad_edge else []
         if sigma[j] < dt:
             geometry.append("sub_bin_width")
         if sigma[j] >= duration / 4:
             geometry.append("broad_component")
-        if not periodic and (centers.min() - 2*sigma[j] < first
-                             or centers.max() + 2*sigma[j] + 3*tau[j] > last):
+        if not periodic and (sample_centers.min() - 2*sigma[j] < first
+                             or np.max(sample_centers + 3*tails) + 2*sigma[j] > last):
             geometry.append("crop_sensitive_component")
         rows.append(dict(
             component=j + 1, reference_mhz=float(ref[j]),

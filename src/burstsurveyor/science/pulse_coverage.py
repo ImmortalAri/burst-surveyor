@@ -121,7 +121,7 @@ def residual_degradation(data,parent,candidate):
     in addition to raw-profile prominence. Parent/candidate may be stored pixels
     or fitted rows; a tiled view avoids observation-sized surrogate allocation.
     """
-    from ..secondlook import _discovery,_evidence,POLICY as RESIDUAL_POLICY
+    from .residuals import CHECK_FLOOR, discover, evidence
     from .scintillation import prediction
     class View:
         def __init__(self,row):self.row=row
@@ -131,12 +131,11 @@ def residual_degradation(data,parent,candidate):
     if min(len(left),len(right))<6:
         return dict(passed=True,status='insufficient_channels_for_residual_comparison')
     proposed=model(candidate);previous=model(parent)
-    packet=_discovery(data,left,proposed,dict(id='simplification',source_sha256='0'*64))
+    packet=discover(data, left, proposed)
     if packet is None:return dict(passed=True,status='no_positive_residual_proposal')
-    check=_evidence(data,right,proposed,packet)
-    old=_evidence(data,right,previous,packet)
-    floor=RESIDUAL_POLICY['positive_check']
-    worsening=(check is not None and old is not None and check>=floor and check-old>=floor)
+    check=evidence(data, right, proposed, packet)
+    old=evidence(data, right, previous, packet)
+    worsening=(check is not None and old is not None and check>=CHECK_FLOOR and check-old>=CHECK_FLOOR)
     return dict(passed=not worsening,status='worsened_replicated_residual' if worsening else 'not_materially_worsened',
                 time_bins=packet['time_bins'],channel_bins=packet['channel_bins'],
                 parent_check_score=old,candidate_check_score=check,check_score_increase=check-old if old is not None and check is not None else None)

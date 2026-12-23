@@ -75,9 +75,12 @@ def amplitude_solve(data, x, n, scatter, native):
         for k in range(n):
             piece = comp[k].copy()
             piece[0] = offsets[k]
-            p = pulse(np.r_[piece, x[5 * n :]], 1, scatter, data.e.coords, ii, data.t)[
-                0
-            ]
+            params = np.r_[piece, x[5 * n :]]
+            if native:
+                p = pulse(params, 1, scatter, data.e.coords, ii, data.t)[0]
+            else:
+                # Use the same sub-bin timing quadrature as the shape updates.
+                p = data.grouped_pulse(params, 1, scatter)[0]
             p -= p.mean(axis=1, keepdims=True)
             p *= data.sqrt_weight[ii, None] if native else data.group_norm[:, None]
             rows.append(p.ravel())
@@ -100,15 +103,17 @@ def amplitude_solve(data, x, n, scatter, native):
     if np.any(good):
         factor = np.sqrt(eigen[good])[:, None] * vectors[:, good].T
         target = vectors[:, good].T @ rhs / np.sqrt(eigen[good])
-        amplitudes = nnls(factor, target, maxiter=max(50, 20 * n))[0]
+        try:
+            amplitudes = nnls(factor, target, maxiter=max(50, 20 * n))[0]
+        except RuntimeError as exc:
+            # Reject this trial through the optimizer's numerical failure path.
+            raise ValueError("Nonnegative amplitude solve did not converge") from exc
     # Exact zero has no finite logarithm. This floor is negligible at all locked
     # acquisition scales and is explicitly recorded as a collapsed component.
     x[np.arange(n) * 5] = offsets + np.log(np.maximum(amplitudes, 1e-100))
     loss = float(null - 2 * amplitudes @ rhs + amplitudes @ gram @ amplitudes)
-    data.evaluations += 1
     data.e.budget["evaluations"] += 1
     if native:
-        data.native_work += len(data.indices) * len(data.t) * n
         data.e.budget["native_work"] += len(data.indices) * len(data.t) * n
     return x, {
         "loss": loss,
@@ -155,3 +160,23 @@ def spectral_diagnostics(data, x, n, scatter):
             }
         )
     return out
+
+
+def nonnegative_scales(gram, rhs):
+    """Solve for nonnegative multipliers from column-normalized moments."""
+    norms = np.sqrt(np.maximum(0.0, np.diag(gram)))
+    active = norms > np.sqrt(np.finfo(float).tiny)
+    scales = np.zeros_like(rhs)
+    if np.any(active):
+        norm = norms[active]
+        normalized = gram[np.ix_(active, active)] / norm[:, None] / norm
+        eigenvalues, vectors = np.linalg.eigh((normalized + normalized.T) / 2)
+        keep = eigenvalues > np.finfo(float).eps * len(norm) * max(1.0, eigenvalues[-1])
+        if np.any(keep):
+            root = np.sqrt(eigenvalues[keep])
+            design = root[:, None] * vectors[:, keep].T
+            target = vectors[:, keep].T @ (rhs[active] / norm) / root
+            scales[active] = (
+                nnls(design, target, maxiter=max(100, 10 * len(norm)))[0] / norm
+            )
+    return np.maximum(scales, np.finfo(float).tiny)

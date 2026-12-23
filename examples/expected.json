@@ -21,7 +21,7 @@
     "components": 2,
     "scatter": false,
     "common_gain": 7085.713890083677,
-    "rms_gain": 3409.08506688962
+    "rms_gain": 3594.05792025801
   },
   "score_relative_tolerance": 1e-05
 }

@@ -29,8 +29,7 @@ class PulsarTests(unittest.TestCase):
     def setUp(self):self.threads=threadpool_limits(1)
     def tearDown(self):self.threads.restore_original_limits()
 
-    def test_folded_zero_mean_profiles_keep_varying_channels(self):
-        from burstsurveyor.science.engine import InputError
+    def test_zero_mean_profiles_keep_varying_channels(self):
         from burstsurveyor.science.objective import reporting_noise
 
         rng = np.random.default_rng(80172)
@@ -49,8 +48,7 @@ class PulsarTests(unittest.TestCase):
                 ids, _, _, _, _, audit = reporting_noise(raw, periodic=True, return_audit=True)
                 np.testing.assert_array_equal(ids, np.arange(2, len(raw)))
                 self.assertEqual(audit["original_usable_channels"], len(ids))
-                with self.assertRaisesRegex(InputError, "six usable channels"):
-                    reporting_noise(raw)
+                np.testing.assert_array_equal(reporting_noise(raw)[0], ids)
 
     def test_fixed_tau_is_held_while_nuisance_parameters_move(self):
         d,x=fixture([(65.,2.,150.)],True)
@@ -109,8 +107,8 @@ class PulsarTests(unittest.TestCase):
     def test_pulsar_mode_is_explicit(self):
         from burstsurveyor.cli import _parser
         parser=_parser()
-        self.assertEqual(parser.parse_args(['prepare','inputs','work']).mode,'bounded')
-        self.assertEqual(parser.parse_args(['prepare','inputs','work','--mode','pulsar']).mode,'pulsar')
+        self.assertEqual(parser.parse_args(['fit','inputs','work']).mode,'bounded')
+        self.assertEqual(parser.parse_args(['fit','inputs','work','--mode','pulsar']).mode,'pulsar')
 
     def test_actual_native_missing_peak_is_rejected_in_pulsar_mode(self):
         from test_combined import CombinedTests
@@ -124,20 +122,5 @@ class PulsarTests(unittest.TestCase):
         self.assertEqual(result['status'],'provisional')
         self.assertTrue(exists)
         self.assertTrue(result['native_peak_coverage']['passed'])
-
-    def test_memory_failure_keeps_pulsar_workspace_resumable(self):
-        import tempfile
-        from pathlib import Path
-        from unittest.mock import patch
-        from burstsurveyor.assistant import prepare
-        with tempfile.TemporaryDirectory() as tmp:
-            workspace=Path(tmp)/'run'
-            with patch('burstsurveyor.assistant.fit',side_effect=RuntimeError('memory guard')) as fitter:
-                with self.assertRaisesRegex(RuntimeError,'memory guard'):
-                    prepare(Path(tmp)/'inputs',workspace,workers=1,mode='pulsar')
-                self.assertFalse(fitter.call_args.kwargs['defer_memory'])
-                self.assertTrue((workspace/'session.json').exists())
-                self.assertFalse((workspace/'report-seal.json').exists())
-
 
 if __name__=='__main__':unittest.main()

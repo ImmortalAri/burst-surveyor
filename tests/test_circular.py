@@ -13,7 +13,7 @@ from burstsurveyor.science.objective import ReconstructionData
 from burstsurveyor.science.pulse_coverage import catalogue, assess
 from burstsurveyor.science.pulsar import _merge
 from burstsurveyor.review import check_review_grid, load_for_review
-from burstsurveyor.secondlook import _window_scores
+from burstsurveyor.science.residuals import _window_scores
 
 
 def fixture():
@@ -71,13 +71,13 @@ class CircularTests(unittest.TestCase):
         self.assertAlmostEqual(np.exp(merged['x'][2]),np.sqrt(2),places=10)
 
     def test_missing_wrapped_peak_is_flagged_in_user_review(self):
-        from burstsurveyor.triage import component_omissions
+        from burstsurveyor.diagnostics import component_omissions
         e,x=fixture();d=ReconstructionData(e)
         incomplete=pulse(np.r_[x[5:10],x[-1]],1,False,e.coords,np.arange(32),np.arange(128))[0]
-        result=component_omissions(d,incomplete,dict(id='fixture',source_sha256='a'*64))
+        result=component_omissions(d,incomplete)
         self.assertTrue(result['missing'])
         complete=pulse(x,2,False,e.coords,np.arange(32),np.arange(128))[0]
-        self.assertFalse(component_omissions(d,complete,dict(id='fixture',source_sha256='a'*64))['missing'])
+        self.assertFalse(component_omissions(d,complete)['missing'])
 
     def test_restores_all_candidate_coordinates_without_mutation(self):
         row=dict(n=1,scatter=False,x=[0,125.,0,0,0,0],initial=[0,124.,0,0,0,0],time_bins=[124,132])
@@ -97,10 +97,7 @@ class CircularTests(unittest.TestCase):
             for shift in (0,1,31,64,127):
                 path=root/f'input-{shift}.npz'
                 np.savez(path,data_full=np.roll(e.raw,shift,axis=1),metadata=json.dumps(e.grid))
-                options = {"penalized_refinement": False} if shift == 31 else {}
-                primary=fit_event(path,root,mode='pulsar',**options)
-                self.assertIs(primary['bounded_review']['penalized_refinement'], False)
-                self.assertIsNone(primary['bounded_review']['refinement_noise_units'])
+                primary=fit_event(path,root,mode='pulsar')
                 self.assertIsNotNone(primary['selected'])
                 output=root/f'prediction-{shift}.npz'
                 native=export_event(path,primary,output,root)
