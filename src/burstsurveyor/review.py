@@ -201,7 +201,7 @@ def _render(view, event, destination):
             "Pulse profile   ·   inverse-variance channel mean", loc="left", fontsize=11
         )
         top.legend(loc="upper right", frameon=False, ncol=2)
-        color = colormaps["RdBu_r"].with_extremes(bad="#e3e5e7")
+        color = colormaps["viridis"].with_extremes(bad="#e3e5e7")
         first = None
         for j, panel in enumerate(images):
             ax = fig.add_subplot(grid[1, j], sharey=first)

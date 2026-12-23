@@ -10,3 +10,6 @@ results/
 wheels/
 *.npz
 !examples/two-pulse.npz
+!examples/events/drifting-train.npz
+!examples/events/patchy-burst.npz
+!examples/events/crowded.npz

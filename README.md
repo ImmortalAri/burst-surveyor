@@ -1,30 +1,43 @@
 # Burst Surveyor
 
-Burst Surveyor fits dedispersed radio bursts on their frequency–time grid. It searches full-band and sub-band profiles, fits overlapping Gaussian or scattered pulses and saves a reconstruction and residual diagnostics. The default search runs on a CPU with NumPy and SciPy. It uses its own pulse integrals and optimizer.
+Burst Surveyor fits dedispersed radio bursts on their frequency–time grid. It searches full-band and sub-band profiles, fits overlapping Gaussian or scattered pulses and saves the reconstruction and residuals. The default burst search runs on a CPU with NumPy and SciPy.
 
-**A fitted component is a model term.** To test whether fewer arrivals suffice, the search lets each pulse change brightness across the band. Weak neighbors can still disappear, and drift or unresolved dispersion can look like extra pulses or scattering.
+[![Five simulated pulses drift down the band. Surveyor recovers their overlapping tails and leaves a noise-like residual.](examples/drifting-train-fit.png)](https://immortalari.github.io/burst-surveyor/#drifting-train)
 
-## Run the simulated example
+**Five pulses drift from 741 to 452 MHz.** Scattering stretches their tails toward later times, especially at low frequencies. Surveyor recovers a scattering time of 1.48 ms at 600 MHz for an injected 1.45 ms. [Compare the observation, injection, fit and residual](https://immortalari.github.io/burst-surveyor/#drifting-train).
 
-From this checkout in a fresh 64-bit CPython 3.12–3.15 environment, run
+## Fit the three simulations
+
+From the repository root in a fresh 64-bit CPython 3.12–3.15 environment, run
 
 ```sh
 python -m pip install -c constraints.txt .
-burstsurveyor example two-pulse.npz
-burstsurveyor fit two-pulse.npz run --workers 1
-burstsurveyor verify run
-burstsurveyor review run --sample-clean 1
+burstsurveyor fit examples/events gallery-run --workers 1
+burstsurveyor verify gallery-run
+burstsurveyor review gallery-run --sample-clean 2
 ```
 
-The two fitted arrivals should be near 24.5 and 36.5 ms at 600 MHz. Open `run/results.json` for the component count, scores and file paths. Verification checks file integrity. Inspect the residuals before using a fit.
+Open `gallery-run/results.json` for the fitted counts, scores and file paths. [See the injected parameters and reproduce the figures](examples/README.md), or open `docs/index.html` locally.
 
-[![Simulated burst, fitted dynamic spectrum and residual](examples/two-pulse-fit.png)](examples/README.md)
+## How many pulses?
 
-- [Use your own observations](docs/guide.md) and check [array formats and units](docs/reference.md).
-- Follow the [two-pulse example](examples/README.md) or open `docs/index.html` locally.
+**Three peaks in the average profile, five patches in the spectrum.** The first pulse lights up two frequency bands. A faint companion overlaps the middle peak. Allowing the brightness of each pulse to vary across channels recovers all four injected arrivals. [Find the weak pulse near 505 MHz](https://immortalari.github.io/burst-surveyor/#patchy-burst-fit).
+
+[![A four-component fit to a burst with a split spectrum and a hidden shoulder.](examples/patchy-burst-fit.png)](https://immortalari.github.io/burst-surveyor/#patchy-burst)
+
+**Six arrivals, five available components.** The default search blends the first two pulses into one. In this close-up, the residual shows two bright patches with a dark trough between them. The review command flags this event with `residual_peak`. [See the full burst](https://immortalari.github.io/burst-surveyor/#crowded).
+
+[![Close-up of the two weak precursors. A single broad model peak misses the dip between them.](docs/figures/crowded-views/detail.png)](https://immortalari.github.io/burst-surveyor/#crowded-detail)
+
+## Using your own data
+
+A fitted component is a model term. Drift, unresolved dispersion and spectral structure can change how many terms a fit needs. Verification checks file integrity. Inspect the residuals before interpreting a fit.
+
+- [Fit and review observations](docs/guide.md) and check [array formats and units](docs/reference.md).
 - Read the [model and selection equations](docs/methods.md) and [paired validation results](docs/validation.md).
+- Folded pulsar profiles, experimental spectral searches and the reference exporter require the [optional FitBurst installation](docs/guide.md#installation).
 
-Folded pulsar profiles, experimental spectral searches and the reference exporter require the optional [FitBurst installation](docs/guide.md#installation). The default burst search uses channel centres. It does not correct unresolved intra-channel smearing or provide calibrated parameter intervals.
+The default search uses channel centres. It does not correct unresolved intra-channel smearing or provide calibrated parameter intervals.
 
 ## Citation
 

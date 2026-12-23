@@ -3,43 +3,113 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Two pulses in a simulated burst | Burst Surveyor</title>
+  <title>Synthetic bursts | Burst Surveyor</title>
   <link rel="stylesheet" href="fit-viewer.css">
   <script src="fit-viewer.js" defer></script>
 </head>
 <body>
-<nav aria-label="Project">
-  <a class="site-name" href="https://github.com/ImmortalAri/burst-surveyor">Burst Surveyor</a>
-  <a href="#reproduce">Reproduce this fit</a>
-</nav>
+<header>
+  <a class="project" href="https://github.com/ImmortalAri/burst-surveyor">Burst Surveyor</a>
+  <h1>Synthetic bursts</h1>
+  <a href="#reproduce">Reproduce the fits</a>
+</header>
 <main>
-  <h1>Two pulses in a simulated burst</h1>
-  <p class="intro">Compare the residuals after fitting one and two components. Each view shows the inverse-variance weighted profile above the dynamic spectrum. The axes and colour scale stay fixed.</p>
-  <section data-fit-viewer aria-label="Fitting stages">
+  <section id="drifting-train" data-fit-viewer>
+    <h2>Drifting train</h2>
+    <p>Five pulses drift from 741 to 452 MHz. Scattering stretches the later pulses into overlapping tails.</p>
+    <figure id="drifting-train-observation" data-stage="Observation">
+      <img src="figures/drifting-train-views/observation.png" width="1440" height="800" alt="A descending sequence of bright patches in a noisy dynamic spectrum, with its pulse profile above.">
+      <figcaption><strong>Observation.</strong> The upper trace averages over frequency. Follow the five peaks in the spectrum below to see how the emission moves down the band.</figcaption>
+    </figure>
+    <figure id="drifting-train-truth" data-stage="Injection">
+      <img src="figures/drifting-train-views/truth.png" width="1440" height="800" alt="Noiseless subbursts with progressively longer tails at lower frequencies.">
+      <figcaption><strong>Injected signal.</strong> Each pulse has its own spectral peak. Residual dispersion curves the leading edges. The scattering time grows toward low frequencies as ν⁻⁴.</figcaption>
+    </figure>
+    <figure id="drifting-train-fit" data-stage="Fit">
+      <img src="figures/drifting-train-views/fit.png" width="1440" height="800" alt="Surveyor’s reconstruction of the descending pulse train.">
+      <figcaption><strong>Fitted model.</strong> All five centres at 600 MHz fall within 0.03 ms of the injections. The fitted scattering time there is 1.48 ms, compared with 1.45 ms injected.</figcaption>
+    </figure>
+    <figure id="drifting-train-residual" data-stage="Residual">
+      <img src="figures/drifting-train-views/residual.png" width="1440" height="800" alt="Observed intensity minus the fitted pulse train in each time and frequency bin.">
+      <figcaption><strong>Residual.</strong> Check for coherent patches along the descending track. A small average can hide errors of opposite signs in different parts of the band.</figcaption>
+    </figure>
+  </section>
+  <section id="patchy-burst" data-fit-viewer>
+    <h2>Patchy spectrum</h2>
+    <p>Three peaks in the average profile, five bright patches in the spectrum. How many pulses went into the simulation?</p>
+    <figure id="patchy-burst-observation" data-stage="Observation">
+      <img src="figures/patchy-burst-views/observation.png" width="1440" height="800" alt="A noisy burst with isolated bright regions in the upper and lower band.">
+      <figcaption><strong>Observation.</strong> Look for the faint patch near 505 MHz just after the bright central peak. It barely registers in the average profile.</figcaption>
+    </figure>
+    <figure id="patchy-burst-truth" data-stage="Injection">
+      <img src="figures/patchy-burst-views/truth.png" width="1440" height="800" alt="The injected pulse shapes without noise reveal a split spectrum.">
+      <figcaption><strong>Injected signal.</strong> Four pulses. The first has two spectral peaks, at 490 and 708 MHz, with a common arrival of 10.50 ms at 600 MHz.</figcaption>
+    </figure>
+    <figure id="patchy-burst-fit" data-stage="Fit">
+      <img src="figures/patchy-burst-views/fit.png" width="1440" height="800" alt="Model intensity across the patchy spectrum.">
+      <figcaption><strong>Fitted model.</strong> The fit assigns one arrival to the two lobes and recovers the weak third pulse at 24.47 ms. Its brightness can vary from channel to channel.</figcaption>
+    </figure>
+    <figure id="patchy-burst-residual" data-stage="Residual">
+      <img src="figures/patchy-burst-views/residual.png" width="1440" height="800" alt="Residual intensity after subtraction of the model for the patchy burst.">
+      <figcaption><strong>Residual.</strong> Bright residuals mark emission the model underestimates. Dark residuals mark an overshoot.</figcaption>
+    </figure>
+  </section>
+  <section id="crowded" data-fit-viewer>
+    <h2>Crowded peaks</h2>
+    <p>Six pulses compete for five model components. The most revealing part of the fit comes just before the brightest peak.</p>
+    <figure id="crowded-observation" data-stage="Observation">
+      <img src="figures/crowded-views/observation.png" width="1440" height="800" alt="Three small peaks before three much brighter pulses, with most of the power in the lower band.">
+      <figcaption><strong>Observation.</strong> The last three pulses dominate the profile. Look between 20 and 30 ms for the weaker precursors.</figcaption>
+    </figure>
+    <figure id="crowded-truth" data-stage="Injection">
+      <img src="figures/crowded-views/truth.png" width="1440" height="800" alt="Six injected peaks, the first two separated by four milliseconds.">
+      <figcaption><strong>Injected signal.</strong> The first two pulses arrive at 21.5 and 25.5 ms. They illuminate nearly the same frequency range.</figcaption>
+    </figure>
+    <figure id="crowded-fit" data-stage="Fit">
+      <img src="figures/crowded-views/fit.png" width="1440" height="800" alt="A broad model component spans the two earliest peaks.">
+      <figcaption><strong>Fitted model.</strong> The search reaches its five-component limit. It replaces the first pair with a single broad feature centred at 23.66 ms.</figcaption>
+    </figure>
+    <figure id="crowded-residual" data-stage="Residual">
+      <img src="figures/crowded-views/residual.png" width="1440" height="800" alt="Residual structure near the two early peaks which the model blends together.">
+      <figcaption><strong>Residual.</strong> The model misses power at the two peaks and fills in the dip between them. The bright pulses can fit well even when the count is wrong.</figcaption>
+    </figure>
+    <figure id="crowded-detail" data-stage="Zoom">
+      <img src="figures/crowded-views/detail.png" width="1440" height="800" alt="In a close-up of the first pair, the single fitted hump overpredicts the dip between the two injected peaks.">
+      <figcaption><strong>First pair, 17–29 ms.</strong> Dotted guides mark the injected centres. The residual below uses a tighter colour scale to reveal the two excesses and the deficit between them.</figcaption>
+    </figure>
+  </section>
+  <section id="two-pulse" data-fit-viewer>
+    <h2>Two pulses</h2>
+    <p>Start with a single component and check the residual. A second, fainter pulse stands out near 490 MHz.</p>
     <figure id="observation" data-stage="Observation">
-      <img src="figures/two-pulse-views/observation.png" width="1080" height="600" alt="Two peaks at 24.5 and 36.5 ms. The later pulse is fainter and concentrated in the lower part of the band.">
+      <img src="figures/two-pulse-views/observation.png" width="1440" height="800" alt="Two peaks at 24.5 and 36.5 ms. The later pulse is fainter and concentrated in the lower part of the band.">
       <figcaption><strong>Observation.</strong> The first injected pulse peaks near 640 MHz at 24.5 ms. The weaker pulse peaks near 490 MHz at 36.5 ms.</figcaption>
     </figure>
     <figure id="single" data-stage="One component">
-      <img src="figures/two-pulse-views/one-component.png" width="1080" height="600" alt="A single model pulse near 24.5 ms, brightest around 640 MHz.">
-      <figcaption><strong>One component.</strong> The best recorded single-pulse trial fits the brighter peak. It reduces the weighted squared error by 5,417.76 compared with a constant baseline per channel.</figcaption>
+      <img src="figures/two-pulse-views/one-component.png" width="1440" height="800" alt="A single model pulse near 24.5 ms, brightest around 640 MHz.">
+      <figcaption><strong>One component.</strong> The best single-pulse trial fits the brighter peak. It reduces the weighted squared error by 5,417.76 compared with a constant baseline per channel.</figcaption>
     </figure>
     <figure id="single-residual" data-stage="First residual">
-      <img src="figures/two-pulse-views/one-component-residual.png" width="1080" height="600" alt="A red patch at 36.5 ms and 490 MHz coincides with a peak in the residual profile.">
+      <img src="figures/two-pulse-views/one-component-residual.png" width="1440" height="800" alt="A bright patch at 36.5 ms and 490 MHz coincides with a peak in the residual profile.">
       <figcaption><strong>Residual after one component.</strong> Subtracting the trial leaves a positive patch near 36.5 ms and 490 MHz. It coincides with the second injection.</figcaption>
     </figure>
     <figure id="pair" data-stage="Two components">
-      <img src="figures/two-pulse-views/two-components.png" width="1080" height="600" alt="Two model pulses with different arrival times and frequency ranges.">
+      <img src="figures/two-pulse-views/two-components.png" width="1440" height="800" alt="Two model pulses with different arrival times and frequency ranges.">
       <figcaption><strong>Selected fit.</strong> Two unscattered Gaussians reduce the weighted squared error by 7,085.71. At 600 MHz their fitted arrival times are 24.49 and 36.58 ms.</figcaption>
     </figure>
     <figure id="pair-residual" data-stage="Final residual">
-      <img src="figures/two-pulse-views/two-component-residual.png" width="1080" height="600" alt="The bright low-frequency patch has disappeared. The remaining residuals fluctuate around zero.">
-      <figcaption><strong>Residual after two components.</strong> The later peak has disappeared. Here we know the injected count. For real bursts a small residual alone cannot establish how many pulses arrived.</figcaption>
+      <img src="figures/two-pulse-views/two-component-residual.png" width="1440" height="800" alt="The bright low-frequency patch has disappeared. The remaining residuals fluctuate around zero.">
+      <figcaption><strong>Residual after two components.</strong> The later peak has disappeared. A small residual alone cannot establish how many pulses arrived in a real burst.</figcaption>
     </figure>
   </section>
   <section id="reproduce">
-    <h2>Reproduce this fit</h2>
-    <p>With Burst Surveyor installed, run these commands from the repository root using a new output directory. The last command checks the result and replaces the example figures.</p>
+    <h2>Reproduce the fits</h2>
+    <p>The upper trace is the inverse-variance weighted channel mean. Full-window views of each event share one viridis scale. The crowded example uses an inverse hyperbolic sine stretch to show the faint precursors. These selected simulations illustrate the fits. See the <a href="https://github.com/ImmortalAri/burst-surveyor/blob/main/docs/validation.md">validation study</a> for recovery rates.</p>
+    <p><a href="https://github.com/ImmortalAri/burst-surveyor#readme">Install Burst Surveyor</a> from the checkout. Run these commands at the repository root with fresh output directories. The renderer replaces the corresponding figures.</p>
+    <pre><code>burstsurveyor fit examples/events gallery-run --workers 1
+burstsurveyor verify gallery-run
+python examples/render_synthetic_examples.py gallery-run</code></pre>
+    <p>For the two-pulse installation check, use the separate input.</p>
     <pre><code>burstsurveyor fit examples/two-pulse.npz example-run --workers 1
 burstsurveyor verify example-run
 python examples/render_synthetic_examples.py example-run</code></pre>
