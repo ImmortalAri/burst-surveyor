@@ -11,7 +11,8 @@ from scipy.stats import exponnorm
 
 from burstsurveyor.science.fit import export_event, fit_event, load_event
 from burstsurveyor.science.model import pulse
-from burstsurveyor.science.temporal_selection import _profile
+from burstsurveyor.science.temporal_selection import _blocked, _folds, _profile
+from validation.stress import inject
 
 
 def observation(directory, arrivals, seed):
@@ -28,11 +29,61 @@ def observation(directory, arrivals, seed):
 
 
 class TemporalSelectionTests(unittest.TestCase):
+    def test_structured_spectra_survive_native_export(self):
+        for case, seed in (("patchy_pair", 710000), ("scattered_lobes", 710100),
+                           ("lobes_1024", 710300)):
+            arrays, truth = inject(case, seed)
+            with self.subTest(case=case), TemporaryDirectory() as tmp:
+                source = Path(tmp) / "source.npz"
+                np.savez(source, **arrays)
+                fit = fit_event(source, None)
+                native = export_event(source, fit, Path(tmp) / "out.npz", None)
+                self.assertEqual(native["status"], "provisional")
+                json.dumps((fit, native), allow_nan=False)
+                self.assertNotIn("rejected_reduction", native)
+                winner = native["selected"]
+                n = len(truth["times"])
+                self.assertEqual(winner["n"], n)
+                np.testing.assert_allclose(winner["x"][1:5*n:5], truth["times"], atol=.5)
+                trial = fit["bounded_review"]["temporal_selection"]["trials"][-1]
+                held = trial["candidate_gains"]
+                if case == "patchy_pair":
+                    self.assertGreater(held["temporal_2_merge_seed"], held["temporal_2_drop_weakest"])
+                elif case == "scattered_lobes":
+                    self.assertIn("temporal_1_merge_seed_null", held)
+                    self.assertIn("temporal_1_drop_weakest_null", held)
+                    params = native["fitburst_parameters"]
+                    self.assertAlmostEqual(params["dm"][0], truth["dm"], delta=.03)
+                    self.assertAlmostEqual(1000*params["scattering_timescale"][0], truth["tau"], delta=1.5)
+                else:
+                    self.assertEqual(trial["spectrum"], "pooled")
+                    self.assertEqual(fit["selected"]["band_count"], 24)
+                    a = np.asarray(winner["channel_amplitudes"])
+                    for band in np.array_split(a, 24):
+                        np.testing.assert_array_equal(band, np.broadcast_to(band[0], band.shape))
+
+    def test_blocked_amplitudes_exclude_held_pixels(self):
+        with TemporaryDirectory() as tmp:
+            data, _ = load_event(observation(tmp, [36.], 1), tmp)
+            data.rho_channel = .5
+            self.assertTrue(_blocked(data))
+            row = dict(n=1, scatter=False, x=[0., 36., np.log(2.5), 0., 0., 0.])
+            bands = np.array_split(np.arange(len(data.indices)), 4)
+            left, right = _folds(bands[0], True)
+            np.testing.assert_array_equal(left, [0, 1, 6, 7])
+            _, before = _profile(data, row, bands)
+            data.e.raw[data.indices[0], 36] += 200
+            _, after = _profile(data, row, bands)
+            np.testing.assert_array_equal(after[left], before[left])
+            self.assertTrue(np.all(after[right] > before[right]))
+
     def test_validation_amplitude_does_not_see_held_channel(self):
         with TemporaryDirectory() as folder:
             data, _ = load_event(observation(folder, [36.], 1), folder)
             row = dict(n=1, scatter=False, x=[0., 36., np.log(2.5), 0., 0., 0.])
             bands = np.array_split(np.arange(len(data.indices)), 4)
+            data.rho_channel = 0.
+            self.assertFalse(_blocked(data))
             _, prediction = _profile(data, row, bands)
             data.e.raw[data.indices[0], 36] += 200
             _, changed = _profile(data, row, bands)

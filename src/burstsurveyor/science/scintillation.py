@@ -31,12 +31,15 @@ def geometry_indices(n, scatter):
                  np.arange(5*n, 5*n+1+int(scatter))].astype(int)
 
 
-def shapes(x, n, scatter, coords, channels, t, derivative=False):
+def shapes(x, n, scatter, coords, channels, t, derivative=False, *, grouped=None):
     """Unit-fluence integrated profiles, plus geometry derivatives per component."""
     h, derivatives = [], []
     for i in range(n):
         single = np.r_[0., x[5*i+1:5*i+3], 0., 0., x[5*n:]]
-        p, j = pulse(single, 1, scatter, coords, channels, t, derivative)
+        if grouped is None:
+            p, j = pulse(single, 1, scatter, coords, channels, t, derivative)
+        else:
+            p, j = grouped.grouped_pulse(single, 1, scatter, derivative, channels=channels, t=t)
         h.append(p)
         if derivative:
             derivatives.append(j[[1, 2, 5] + ([6] if scatter else [])])
@@ -60,11 +63,13 @@ def coefficients(h, y):
 
 
 class Objective:
-    def __init__(self, data, train, *, native, spectral_group_size=1, spectral_group_sizes=None):
+    def __init__(self, data, train, *, native, spectral_group_size=1, spectral_group_sizes=None,
+                 band_count=None):
         self.d, self.train, self.native = data, np.asarray(train, bool), native
         self.t = np.flatnonzero(self.train).astype(float)
         self.spectral_group_size = spectral_group_size if native else 1
         self.spectral_group_sizes = spectral_group_sizes if native else None
+        self.band_count = band_count if native else None
         if native:
             self.channels = data.indices
             self.y = None
@@ -78,7 +83,7 @@ class Objective:
         if self.spectral_group_sizes is not None:
             from .combined_spectra import mixed_evaluate
             return mixed_evaluate(self, x, n, scatter, derivative, keep)
-        if self.spectral_group_size > 1:
+        if self.band_count is not None or self.spectral_group_size > 1:
             from .combined_spectra import pooled_evaluate
             return pooled_evaluate(self, x, n, scatter, derivative, keep)
         d = self.d
@@ -92,13 +97,14 @@ class Objective:
         grad, gram = np.zeros(size), np.zeros((size, size))
         loss = 0.
         amps = []
+        grouped = d if not self.native and hasattr(d, "group_phases") else None
         tile_size = max(1, min(16, d.c['tile_derivative_cells']//max(1, len(self.t)*size)))
         for start in range(0, len(self.channels), tile_size):
             ii = self.channels[start:start+tile_size]
             y = (d.e.raw[np.ix_(ii, self.train)].astype(float) if self.native
                  else self.y[start:start+tile_size].copy())
             y -= y.mean(axis=1, keepdims=True)
-            h, derivs = shapes(x, n, scatter, d.e.coords, ii, self.t, derivative)
+            h, derivs = shapes(x, n, scatter, d.e.coords, ii, self.t, derivative, grouped=grouped)
             h -= h.mean(axis=1, keepdims=True)
             a = coefficients(h, y)
             residual = y-np.einsum('ctn,cn->ct', h, a)
@@ -134,31 +140,38 @@ class Objective:
         return loss, grad, gram, np.concatenate(amps) if keep else None
 
 
-def optimize(data, seed, train, *, native, iterations, deadline):
+def optimize(data, seed, train, *, native, iterations, deadline, step_loss_stop=.001):
     n, scatter = seed['n'], seed['scatter']
     x = np.asarray(seed['x'], float).copy()
     idx = geometry_indices(n, scatter)
     lo, hi = data.bounds(n, scatter)
+    lo, hi = lo[idx], hi[idx]
+    x[idx] = np.clip(x[idx], lo, hi)
     objective = Objective(data, train, native=native,
                           spectral_group_size=seed.get('spectral_group_size', 1),
-                          spectral_group_sizes=seed.get('spectral_group_sizes'))
-    loss = objective.evaluate(x, n, scatter)[0]
+                          spectral_group_sizes=seed.get('spectral_group_sizes'),
+                          band_count=seed.get('band_count'))
     damping, accepted, termination = .01, 0, 'iteration_limit'
     for _ in range(iterations):
         if time.monotonic() >= deadline:
             termination = 'wall_limit'
             break
         loss, g, h, _ = objective.evaluate(x, n, scatter, derivative=True)
-        scale = 1/np.sqrt(np.maximum(np.diag(h), 1e-12))
-        if np.max(abs(g*scale)) < .01:
+        # g is a descent direction. Outward gradients at a bound must not
+        # influence either convergence or the coupled step in free coordinates.
+        active = ((x[idx] <= lo) & (g < 0)) | ((x[idx] >= hi) & (g > 0))
+        free = np.flatnonzero(~active)
+        scale = 1/np.sqrt(np.maximum(np.diag(h)[free], 1e-12))
+        gradient = g[free]*scale
+        if not len(free) or np.max(abs(gradient)) < .01:
             termination = 'projected_gradient'
             break
+        gram = h[np.ix_(free, free)] * scale[:, None] * scale[None, :]
         moved = False
         for _ in range(6):
-            step = np.linalg.solve(h*scale[:, None]*scale[None, :]+damping*np.eye(len(idx)),
-                                   g*scale)*scale
+            step = np.linalg.solve(gram + damping*np.eye(len(free)), gradient)*scale
             trial = x.copy()
-            trial[idx] = np.clip(x[idx]+step, lo[idx]+1e-8, hi[idx]-1e-8)
+            trial[idx[free]] = np.clip(x[idx[free]]+step, lo[free], hi[free])
             trial_loss = objective.evaluate(trial, n, scatter)[0]
             improvement = loss-trial_loss
             if improvement > 0:
@@ -166,7 +179,7 @@ def optimize(data, seed, train, *, native, iterations, deadline):
                 accepted += 1
                 damping = max(1e-6, damping*.35)
                 moved = True
-                if improvement < .001:
+                if improvement < step_loss_stop:
                     termination = 'small_training_gain'
                 break
             damping = min(1e9, damping*8)
@@ -174,7 +187,7 @@ def optimize(data, seed, train, *, native, iterations, deadline):
                 break
         if not moved or termination != 'iteration_limit':
             if not moved:
-                termination = 'stalled'
+                termination = 'wall_limit' if time.monotonic() >= deadline else 'stalled'
             break
     loss, _, _, a = objective.evaluate(x, n, scatter, keep=True)
     # Canonical amplitude fields are placeholders in this explicitly tagged model.
@@ -183,7 +196,7 @@ def optimize(data, seed, train, *, native, iterations, deadline):
     x[4:5*n:5] = 0.
     return dict(seed, x=x.tolist(), model=MODEL, termination=termination,
                 accepted=accepted, training_loss=loss, active_bounds=np.flatnonzero(
-                    np.minimum(x[idx]-lo[idx], hi[idx]-x[idx]) < .002*(hi[idx]-lo[idx])).tolist(),
+                    np.minimum(x[idx]-lo, hi-x[idx]) < .002*(hi-lo)).tolist(),
                 amplitude_channels=objective.channels.tolist(), channel_amplitudes=a.tolist())
 
 

@@ -124,7 +124,7 @@ class Data:
         left = np.flatnonzero(adjacent)
         right = (left + 1) % self.e.length
         self.off_pairs = len(left)
-        self.rho = self.rho_freq = 0.0
+        self.rho = self.rho_freq = self.rho_channel = 0.0
         if self.off_pairs >= self.c["min_noise_pairs"]:
             correlations = []
             for ii in self.e.tiles(self.indices):
@@ -140,13 +140,33 @@ class Data:
                 den = np.sqrt(np.sum(a * a, axis=1) * np.sum(b * b, axis=1))
                 correlations.extend(np.divide(num, den, out=np.zeros_like(num), where=den > 0))
             self.rho = float(np.clip(np.median(correlations), 0.0, self.c["max_noise_rho"]))
+        if self.noise_time.sum() < self.c["min_noise_pairs"]:
+            return
+        self.rho_channel = self._channel_correlation(np.flatnonzero(self.noise_time))
         pairs = np.diff(self.group_labels) == 1
-        if np.any(pairs) and self.noise_time.sum() >= self.c["min_noise_pairs"]:
+        if np.any(pairs):
             yoff = self.y[:, self.noise_time]
             yoff -= np.median(yoff, axis=1, keepdims=True)
             self.rho_freq = float(
                 np.clip(correlation(yoff[:-1][pairs], yoff[1:][pairs]), 0.0, 0.65)
             )
+
+    def _channel_correlation(self, off):
+        """Mean off-burst Pearson correlation of adjacent native channels."""
+        total, count = 0., 0
+        for ii in self.e.tiles(self.indices):
+            # Include each pair across tile boundaries once, never across masks.
+            if ii[0] > 0 and self.lookup[ii[0] - 1] >= 0:
+                ii = np.r_[ii[0] - 1, ii]
+            y = self.e.raw[np.ix_(ii, off)].astype(float, copy=False)
+            y -= y.mean(axis=1, keepdims=True)
+            norms = np.sqrt(np.einsum("ij,ij->i", y, y))
+            valid = norms > 0
+            pairs = (np.diff(ii) == 1) & valid[:-1] & valid[1:]
+            np.divide(y, norms[:, None], out=y, where=valid[:, None])
+            total += np.einsum("ij,ij->i", y[:-1], y[1:])[pairs].sum()
+            count += np.count_nonzero(pairs)
+        return float(np.clip(total / max(1, count), 0., self.c["max_noise_rho"]))
 
     def scan(self, residual):
         """Search both signs using rectangular templates and empirical noise scales."""
@@ -300,15 +320,22 @@ class Data:
             curvature,
         ]
 
-    def grouped_pulse(self, x, n, scatter, derivative=False):
+    def grouped_pulse(self, x, n, scatter, derivative=False, *, channels=None, t=None):
+        """Evaluate all groups or a tile of representatives on a training grid."""
         phases = getattr(self, "group_phases", None)
+        if channels is None:
+            channels = self.reps
+        elif phases is not None:
+            phases = phases[:, self.lookup[channels]]
+        if t is None:
+            t = self.t
         if phases is None:
-            return pulse(x, n, scatter, self.e.coords, self.reps, self.t, derivative)
+            return pulse(x, n, scatter, self.e.coords, channels, t, derivative)
         values = []
         gradients = []
         for phase in phases:
-            value, gradient = _linear_pulse(x, n, scatter, self.e.coords, self.reps,
-                                            self.t, derivative, group_offsets=phase)
+            value, gradient = _linear_pulse(x, n, scatter, self.e.coords, channels,
+                                            t, derivative, group_offsets=phase)
             values.append(value)
             if derivative:
                 gradients.append(gradient)

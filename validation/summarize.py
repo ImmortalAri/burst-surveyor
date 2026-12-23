@@ -1,4 +1,4 @@
-"""Compare complete paired synthetic runs on the acquisition grid in injections.py."""
+"""Compare paired runs on the 400–800 MHz grids in injections.py and stress.py."""
 
 import argparse
 from collections import Counter
@@ -71,7 +71,12 @@ def summarize(cases, path):
         for i, j in pairs:
             arrival.append(abs(parts[j, 1] - times[i]))
             width.append(abs(np.exp(parts[j, 2]) - truth["widths"][i]))
-        dm.append(abs(x[5*n] * DT / (K * SPAN) - truth["dm"]))
+        # The fitted DM coordinate is the sweep between outer channel centres.
+        span = SPAN
+        if "channels" in truth:
+            half = 200. / truth["channels"]
+            span = (400. + half)**-2 - (800. - half)**-2
+        dm.append(abs(x[5*n] * DT / (K * span) - truth["dm"]))
         fitted_tau = np.exp(x[-1]) if row["scatter"] else 0.
         if truth["tau"] > 0:
             positive += int(row["scatter"])

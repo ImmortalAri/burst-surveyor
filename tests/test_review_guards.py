@@ -3,10 +3,16 @@ import unittest
 from types import SimpleNamespace
 import numpy as np
 
-from burstsurveyor.review import check_review_grid
+from burstsurveyor.review import check_review_grid, fit_checks
 
 
 class ReviewGuardTests(unittest.TestCase):
+    def test_rejected_geometry_is_visible_even_before_export(self):
+        selection = {"trials": [{"reason": "native_guard"}, {"reason": "selected"}]}
+        primary = {"bounded_review": {"temporal_selection": selection}}
+        checks = fit_checks({"status": "provisional"}, {}, primary)
+        self.assertIn("reconstruction_requires_extra_terms", checks["flags"])
+
     def test_saved_masks_noise_and_grid_must_match(self):
         data=SimpleNamespace(indices=np.array([0,2]),var=np.ones(3),rms_var=np.ones(3)*2,
              t=np.arange(10),noise_time=np.ones(10,bool),e=SimpleNamespace(frequency=np.array([400.,500.,600.]),

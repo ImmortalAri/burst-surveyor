@@ -53,6 +53,7 @@ jobs:
               assert {'examples/two-pulse.npz', 'examples/expected.json',
                       'vendor/fitburst-0.1.0-py3-none-any.whl', 'docs/methods.md', 'docs/validation.md',
                       'validation/injections.py', 'validation/legacy.py', 'validation/measure.py',
+                      'validation/stress.py', 'validation/stress-results.json',
                       'validation/summarize.py', 'validation/interleave.py', 'validation/results.json'} <= paths
               assert studies.isdisjoint(Path(n).name for n in paths)
               assert {p.as_posix() for p in Path('tests').rglob('*') if p.is_file()} <= paths

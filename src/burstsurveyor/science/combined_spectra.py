@@ -92,8 +92,39 @@ def mixed_evaluate(obj,x,n,scatter,derivative=False,keep=False):
     return float(max(0.,loss)),g,curvature,a if keep else None
 
 
-def pooled_evaluate(obj, x, n, scatter, derivative=False, keep=False):
+def _columns(obj, x, n, scatter, ii, derivative):
     from .scintillation import shapes
+    d = obj.d
+    weight = d.sqrt_weight[ii, None]
+    y = d.e.raw[np.ix_(ii, obj.train)].astype(float, copy=False)
+    y -= y.mean(axis=1, keepdims=True)
+    h, derivs = shapes(x, n, scatter, d.e.coords, ii, obj.t, derivative)
+    h -= h.mean(axis=1, keepdims=True)
+    for j, dj in enumerate(derivs):
+        dj -= dj.mean(axis=2, keepdims=True)
+        dj *= weight
+        derivs[j] = dj.reshape(len(dj), -1)
+    return (h*weight[:, :, None]).reshape(-1, n), (y*weight).ravel(), derivs
+
+
+def _band_columns(obj, x, n, scatter, ii, derivative):
+    width = 3 + int(scatter) if derivative else 0
+    columns = n + 1 + n*width
+    if len(ii)*len(obj.t)*columns <= obj.d.c["tile_derivative_cells"]:
+        return _columns(obj, x, n, scatter, ii, derivative)
+
+    # Each QR update preserves inner products of weighted templates, target
+    # and derivatives. Only the small R factor survives between tiles.
+    r = np.empty((0, columns))
+    for tile in obj.d.e.tiles(ii, columns):
+        h, y, derivs = _columns(obj, x, n, scatter, tile, derivative)
+        block = np.column_stack([h, y, *(dj.T for dj in derivs)])
+        r = np.linalg.qr(np.vstack((r, block)), mode="r")
+    partials = np.split(r[:, n+1:].T, n) if derivative else []
+    return r[:, :n], r[:, n], partials
+
+
+def pooled_evaluate(obj, x, n, scatter, derivative=False, keep=False):
     d = obj.d
     d.e.budget['evaluations'] += 1
     d.e.budget['native_work'] += len(obj.channels)*len(obj.t)*max(1,n)*(3 if derivative else 1)
@@ -103,36 +134,32 @@ def pooled_evaluate(obj, x, n, scatter, derivative=False, keep=False):
     size = 2*n+1+int(scatter)
     grad, gram = np.zeros(size), np.zeros((size,size))
     loss, amps = 0., []
-    labels = obj.channels//obj.spectral_group_size
-    groups = np.split(obj.channels,np.flatnonzero(np.diff(labels))+1)
+    if obj.band_count is not None:
+        groups = np.array_split(obj.channels, obj.band_count)
+    else:
+        labels = obj.channels//obj.spectral_group_size
+        groups = np.split(obj.channels,np.flatnonzero(np.diff(labels))+1)
     for ii in groups:
-        y = d.e.raw[np.ix_(ii,obj.train)].astype(float)
-        y -= y.mean(axis=1,keepdims=True)
-        h, derivs = shapes(x,n,scatter,d.e.coords,ii,obj.t,derivative)
-        h -= h.mean(axis=1,keepdims=True)
-        weight = 1/np.sqrt(d.var[ii,None])
-        design = (h*weight[:,:,None]).reshape(-1,n)
+        design, target, derivs = _band_columns(obj, x, n, scatter, ii, derivative)
         norms = np.linalg.norm(design,axis=0)
         active = norms > 1e-100
         a = np.zeros(n)
         if active.any():
-            a[active] = nnls(design[:,active]/norms[active],(y*weight).ravel(),
+            a[active] = nnls(design[:,active]/norms[active], target,
                              maxiter=max(100,10*n))[0]/norms[active]
-        residual = (y-np.einsum('ctn,n->ct',h,a))*weight
+        residual = target - design @ a
         loss += float(np.sum(residual**2))
         if keep: amps.append(np.repeat(a[None,:],len(ii),axis=0))
         if derivative:
-            jac = np.zeros((size,len(ii),len(obj.t)))
+            jw = np.zeros((size, len(target)))
             for j, dj in enumerate(derivs):
-                dj -= dj.mean(axis=2,keepdims=True)
-                jac[2*j:2*j+2] = dj[:2]*a[j]
-                jac[2*n] += dj[2]*a[j]
-                if scatter:jac[-1] += dj[3]*a[j]
-            jw = (jac*weight[None,:,:]).reshape(size,-1)
+                jw[2*j:2*j+2] = dj[:2]*a[j]
+                jw[2*n] += dj[2]*a[j]
+                if scatter:jw[-1] += dj[3]*a[j]
             active = a > 0
             if active.any():
                 basis = design[:,active]
                 jw -= (basis@np.linalg.lstsq(basis,jw.T,rcond=1e-10)[0]).T
-            grad += jw@residual.ravel()
+            grad += jw@residual
             gram += jw@jw.T
     return loss,grad,gram,np.concatenate(amps) if keep else None

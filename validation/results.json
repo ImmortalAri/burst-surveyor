@@ -221,75 +221,75 @@
   "after": {
     "counts": {
       "events": 130,
-      "exact": 115,
-      "exact_localized": 112,
-      "over": 15,
+      "exact": 120,
+      "exact_localized": 117,
+      "over": 10,
       "under": 0,
       "unresolved": 0,
       "true_pulses": 190,
       "matched_pulses": 186,
-      "single_splits": 13
+      "single_splits": 8
     },
     "accepted": 130,
     "matched_arrival_abs_error_bins": {
-      "median": 0.065411,
-      "p95": 0.566924
+      "median": 0.077926,
+      "p95": 0.461405
     },
     "matched_sigma_abs_error_bins": {
-      "median": 0.067515,
-      "p95": 0.442409
+      "median": 0.062837,
+      "p95": 0.434549
     },
     "residual_dm_abs_error_pc_cm3": {
-      "median": 0.012491,
-      "p95": 0.195693
+      "median": 0.012593,
+      "p95": 0.168494
     },
     "scattering": {
       "positive_cases": 10,
       "selected_when_positive": 10,
       "abs_error_bins_when_positive": {
         "median": 0.210215,
-        "p95": 0.59078
+        "p95": 0.58718
       },
       "zero_cases": 120,
-      "selected_when_zero": 12,
+      "selected_when_zero": 13,
       "spurious_tau_bins": {
-        "median": 1.83123,
-        "p95": 2.733381
+        "median": 1.827395,
+        "p95": 2.723407
       },
       "spurious_tau_at_least_one_bin": 9
     },
     "relative_signal_error": {
-      "median": 0.066624,
-      "p95": 0.29891
+      "median": 0.06787,
+      "p95": 0.197515
     },
     "normalized_residual_rms": {
-      "median": 0.993333,
-      "p95": 1.018659
+      "median": 0.992621,
+      "p95": 1.018129
     },
     "max_abs_residual_profile": {
-      "median": 2.729717,
-      "p95": 3.549218
+      "median": 2.730782,
+      "p95": 3.549143
     },
     "analytic_stops": {
-      "small_training_gain": 87,
-      "projected_gradient": 41,
+      "small_training_gain": 94,
+      "projected_gradient": 34,
       "iteration_limit": 2
     },
-    "active_bounds_events": 1,
+    "active_bounds_events": 0,
     "runtime": {
       "measured": 130,
       "fit_wall_s": {
-        "median": 0.354391,
-        "p95": 0.587068
+        "median": 0.368083,
+        "p95": 0.757074
       },
       "fit_and_export_wall_s": {
-        "median": 0.421804,
-        "p95": 0.677162
+        "median": 0.412667,
+        "p95": 0.828771
       }
     },
     "memory": {
       "workers": 2,
-      "max_worker_peak_MiB": 105.656
+      "max_worker_peak_MiB": 105.582
     },
     "by_case": {
       "smooth": {
@@ -327,25 +327,25 @@
       },
       "scintillation": {
         "events": 10,
-        "exact": 9,
-        "exact_localized": 9,
-        "over": 1,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
         "under": 0,
         "unresolved": 0,
         "true_pulses": 10,
         "matched_pulses": 10,
-        "single_splits": 1
+        "single_splits": 0
       },
       "low_snr": {
         "events": 10,
-        "exact": 6,
-        "exact_localized": 6,
-        "over": 4,
+        "exact": 10,
+        "exact_localized": 10,
+        "over": 0,
         "under": 0,
         "unresolved": 0,
         "true_pulses": 10,
         "matched_pulses": 10,
-        "single_splits": 4
+        "single_splits": 0
       },
       "scattered": {
         "events": 10,

@@ -271,6 +271,36 @@ def _publish(path, arrays):
             Path(tmp_name).unlink(missing_ok=True)
 
 
+def reduction_guard(data, parent, candidate, *, pixels=None, score=None):
+    """Check a smaller model during search and again on the exported pixels."""
+    from .pulse_coverage import assess, assess_pixels, catalogue, residual_degradation
+    from .refinement import noise_units
+
+    # A fixed fractional loss alone penalizes faint bursts. Allow the same
+    # cost per removed five-parameter pulse as the forward search, in noise
+    # units. This is an empirical safeguard, not a likelihood-ratio test.
+    fraction = 1 - data.c["temporal_selection"]["retained_gain"]
+    cost = 5 * (parent["n"] - candidate["n"]) * data.c["selection_penalty"]
+    fields = ("gain", "rms_gain")
+    allowance = {
+        k: float(max(fraction * parent[k], cost * unit))
+        for k, unit in zip(fields, noise_units(data))
+    }
+    gains = candidate if score is None else {k: score["stored_" + k] for k in fields}
+    gains_pass = all(np.isfinite(gains[k]) and gains[k] > 0
+                     and gains[k] >= parent[k] - allowance[k] for k in fields)
+    if pixels is None:
+        # Both checks can render the candidate in tiles during selection.
+        coverage = assess(data, candidate, catalogue(data))
+        residual = residual_degradation(data, parent, candidate)
+    else:
+        coverage = assess_pixels(data, pixels)
+        residual = residual_degradation(data, parent, pixels)
+    return dict(passed=gains_pass and coverage["passed"] and residual["passed"],
+                gain_allowance=allowance, gains_pass=gains_pass,
+                coverage=coverage, residual=residual)
+
+
 def finalize(data, selected, prediction_path, *, pulse_fn, source_sha256, export_backend="fitburst",
              simplification_parent=None):
     """Finalize one winner on identical pixels and weights.
@@ -507,14 +537,10 @@ def finalize(data, selected, prediction_path, *, pulse_fn, source_sha256, export
             elapsed_s=time.perf_counter() - start,
         )
     if simplification_parent is not None:
-        from .pulse_coverage import assess_pixels, residual_degradation
-        coverage = assess_pixels(data, prediction)
-        residual = residual_degradation(data, simplification_parent, prediction)
-        retained = data.c["temporal_selection"]["retained_gain"]
-        gains_pass = all(score["stored_" + k] >= retained * simplification_parent[k]
-                         for k in ("gain", "rms_gain"))
-        receipt["temporal_guard"] = dict(coverage=coverage, residual=residual, gains_pass=gains_pass)
-        if not (coverage["passed"] and residual["passed"] and gains_pass):
+        receipt["temporal_guard"] = reduction_guard(
+            data, simplification_parent, row, pixels=prediction, score=score
+        )
+        if not receipt["temporal_guard"]["passed"]:
             return receipt | dict(reasons=["Reduced reconstruction failed its native pulse check"],
                                   elapsed_s=time.perf_counter() - start)
     mask = np.zeros(len(data.e.raw), dtype=bool)

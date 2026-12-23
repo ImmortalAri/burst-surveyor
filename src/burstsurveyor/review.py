@@ -31,7 +31,9 @@ def fit_checks(event, native, primary):
     if chosen.get("active_bounds"):
         flags.append("parameter_boundary")
     temporal = (primary.get("bounded_review") or {}).get("temporal_selection", {})
-    if native.get("rejected_reduction"):
+    if native.get("rejected_reduction") or any(
+        trial.get("reason") == "native_guard" for trial in temporal.get("trials", ())
+    ):
         flags.append("reconstruction_requires_extra_terms")
     if temporal.get("status") == "incomplete":
         flags.append("incomplete_count_search")

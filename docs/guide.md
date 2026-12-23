@@ -53,7 +53,7 @@ with np.load(run / event["prediction"], allow_pickle=False) as saved:
     usable = saved["channel_mask"]
 ```
 
-Check the selected native parameters, off-burst mask, and positive and negative residuals in several bands. A limit or stall can leave a useful provisional model without numerical convergence. Inspect the width and scattering time relative to the bin duration, search for clipped tails and check whether the reference frequency lies inside the emitting band. A low whole-window error can hide substantial local errors. A clean review queue gives no completeness guarantee.
+Check the selected native parameters, off-burst mask, and positive and negative residuals in several bands. A limit or stall can leave a useful provisional model without numerical convergence. Inspect the width and scattering time relative to the bin duration, search for clipped tails and check whether the reference frequency lies inside the emitting band. A low whole-window error can hide substantial local errors. The review flag `reconstruction_requires_extra_terms` indicates that a smaller geometry failed the reconstruction checks during search or export. A clean review queue gives no completeness guarantee.
 
 ## Other modes
 
