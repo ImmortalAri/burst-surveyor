@@ -79,9 +79,36 @@ section [role="tab"][aria-selected="true"] {
   box-shadow: none;
 }
 
+.steps {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: .45rem .45rem 0 0;
+  background: #f5f9f9;
+  padding: .4rem;
+}
+.steps button, .steps select {
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  border-radius: .3rem;
+  color: var(--accent);
+  background: transparent;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.steps button { padding-inline: 1rem; }
+.steps select { justify-self: center; max-width: 100%; color: inherit; }
+.steps button:last-child { color: white; background: var(--accent); }
+.steps button:enabled:hover, .steps select:hover { background: #e3eeee; color: var(--accent); }
+.steps button:disabled { color: var(--muted); opacity: .6; background: transparent; cursor: default; }
+.steps ~ figure { border-top: 0; }
+
 figure { margin: 0 0 1rem; border: 1px solid var(--line); border-radius: 0 0 .45rem .45rem; }
 figure[role="tabpanel"] { border-top: 0; }
 img { display: block; width: 100%; max-width: max(42rem, calc(180svh - 34rem)); margin: auto; height: auto; }
+.steps ~ figure img[width="1600"] { max-width: max(52rem, calc(235svh - 48rem)); }
 figcaption { min-height: 4.6em; padding: .7rem 1rem; border-top: 1px solid var(--line); color: var(--muted); }
 strong { color: #211d43; }
 
@@ -91,7 +118,9 @@ strong { color: #211d43; }
   [role="tab"] { flex: 1 0 50%; padding-inline: .25rem; font-size: .93rem; }
   main > [role="tablist"] > :first-child { flex-basis: 100%; }
   section [role="tab"] { flex-basis: auto; font-size: .86rem; }
-  #knife-edge [role="tab"], #two-pulse [role="tab"] { flex: 1 0 33%; }
+  #two-pulse [role="tab"] { flex: 1 0 33%; }
+  .steps { margin-inline: -.5rem; padding: .25rem; font-size: .86rem; }
+  .steps button { padding-inline: .42rem; }
   figure { margin-inline: -.5rem; }
   section [role="tablist"] { margin-inline: -.5rem; }
   figcaption { padding: .7rem; font-size: .93rem; }
@@ -102,7 +131,7 @@ strong { color: #211d43; }
 }
 
 @media print {
-  [role="tablist"], header > a { display: none; }
+  [role="tablist"], .steps, header > a { display: none; }
   [role="tabpanel"] > h2, [hidden] { display: block; }
   figure { break-inside: avoid; }
 }

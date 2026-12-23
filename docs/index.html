@@ -14,24 +14,32 @@
   <a href="#reproduce">Reproduce the fits</a>
 </header>
 <main>
-  <section id="knife-edge" data-fit-viewer>
+  <section id="knife-edge" data-fit-viewer data-walkthrough>
     <h2>Faint shoulder</h2>
-    <p>Five scattered pulses range from a narrow spike to a hump eight times as wide. Watch the shoulder near 15 ms as you switch between fits.</p>
+    <p>Follow the saved trials for one simulated burst. Watch the broad peak near 20 ms and the small shoulder just before it.</p>
     <figure id="knife-edge-observation" data-stage="Observation">
-      <img src="figures/knife-edge-views/observation.png" width="1440" height="800" alt="The observed profile and two fits above a noisy spectrum. The dotted trial misses a shoulder just before the broad peak.">
-      <figcaption><strong>Same data, two fits.</strong> The dotted four-component trial rises straight through the shoulder. The dashed orange five-component fit follows the bump. Look for its faint patch near 704 MHz.</figcaption>
+      <img src="figures/knife-edge-views/observation.png" width="1600" height="680" alt="A measured profile above a noisy spectrum. A narrow spike precedes a broad peak with a small shoulder.">
+      <figcaption><strong>Start with the data.</strong> The dark steps show the average across frequencies. The spectrum below reveals where each pulse is brightest.</figcaption>
     </figure>
-    <figure id="knife-edge-truth" data-stage="Injection">
-      <img src="figures/knife-edge-views/truth.png" width="1440" height="800" alt="The injected and fitted profiles nearly coincide. A short high-frequency pulse overlaps a broad pulse centred lower in the band.">
-      <figcaption><strong>Injected signal.</strong> The 15.50 ms pulse has a Gaussian width of 0.62 ms. Its neighbour at 19.50 ms is 2.62 ms wide. Both times refer to 600 MHz before scattering.</figcaption>
+    <figure id="knife-edge-three" data-stage="3 components">
+      <img src="figures/knife-edge-views/three-component.png" width="1600" height="680" alt="The three-component trial misses the later pulse in the lower part of the band.">
+      <figcaption><strong>Three components.</strong> The orange curve misses most of the peak near 32 ms. Look back at the observation to see the pulse near 479 MHz that produced it.</figcaption>
     </figure>
-    <figure id="knife-edge-fit" data-stage="Fit">
-      <img src="figures/knife-edge-views/fit.png" width="1440" height="800" alt="Five shaded components add up to the orange fit. The narrow shoulder and broad central peak overlap.">
-      <figcaption><strong>Five components.</strong> The shaded curves add up to the dashed fit. The two overlapping pulses land at 15.54 and 19.51 ms. All five centres fall within 0.04 ms of their injections, though the optimizer reached its iteration limit.</figcaption>
+    <figure id="knife-edge-four" data-stage="4 components">
+      <img src="figures/knife-edge-views/four-component.png" width="1600" height="680" alt="The four-component trial recovers the low-frequency pulse but misses a shoulder near 15 ms.">
+      <figcaption><strong>Four components.</strong> The model now follows the later peak, but it still rises smoothly through the bump near 15 ms. That shoulder is strongest near 704 MHz.</figcaption>
+    </figure>
+    <figure id="knife-edge-fit" data-stage="Final fit">
+      <img src="figures/knife-edge-views/fit.png" width="1600" height="680" alt="The dashed orange fit follows the shoulder near 15 ms and the broad peak that follows it. The fitted spectrum appears below.">
+      <figcaption><strong>Five components.</strong> The fit puts a narrow pulse at 15.54 ms and a broad one at 19.51 ms, measured at 600 MHz before scattering. The optimizer reached its iteration limit, so the fit remains provisional.</figcaption>
     </figure>
     <figure id="knife-edge-residual" data-stage="Residual">
-      <img src="figures/knife-edge-views/residual.png" width="1440" height="800" alt="The residual profile fluctuates around zero above a noise-like residual spectrum.">
-      <figcaption><strong>Residual.</strong> The five-component fit leaves little structure near 704 MHz. Select “1.6% fainter” to see what happens when just that pulse weakens.</figcaption>
+      <img src="figures/knife-edge-views/residual.png" width="1600" height="680" alt="The residual profile fluctuates around zero above a noise-like residual spectrum.">
+      <figcaption><strong>Subtract the final fit.</strong> Little structure remains around 704 MHz. A small residual alone cannot establish the number of physical pulses.</figcaption>
+    </figure>
+    <figure id="knife-edge-truth" data-stage="Injection">
+      <img src="figures/knife-edge-views/truth.png" width="1600" height="680" alt="The original noiseless signal and fitted profiles nearly coincide.">
+      <figcaption><strong>Check against the simulation.</strong> The injected Gaussian widths range from 0.32 to 2.62 ms. All five fitted centres lie within 0.04 ms of their injected times at 600 MHz.</figcaption>
     </figure>
     <figure id="knife-edge-detail" data-stage="1.6% fainter">
       <img src="figures/knife-edge-views/detail.png" width="1440" height="800" alt="Separate fits to two almost identical pulses. The fainter version leaves a bright residual at 15 ms and 700 MHz.">

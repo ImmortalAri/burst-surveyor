@@ -41,12 +41,50 @@ function tabs(panels, label, title, activate) {
   });
 }
 
+// Keep the controls in one place so readers can advance without chasing the plot.
+function walkthrough(figures) {
+  const controls = document.createElement('nav');
+  controls.className = 'steps';
+  controls.setAttribute('aria-label', 'Fit walkthrough');
+  const menu = document.createElement('select');
+  menu.setAttribute('aria-label', 'Jump to a step');
+  figures.forEach((figure, i) => {
+    const option = document.createElement('option');
+    option.textContent = `${i + 1} / ${figures.length} · ${figure.dataset.stage}`;
+    menu.append(option);
+  });
+  menu.addEventListener('change', () => select(figures[menu.selectedIndex]));
+  function button(label, offset) {
+    const control = document.createElement('button');
+    control.type = 'button';
+    control.textContent = label;
+    control.addEventListener('click', () => {
+      const target = figures[menu.selectedIndex + offset];
+      if (target) select(target);
+    });
+    return control;
+  }
+  const back = button('← Back', -1);
+  const next = button('Next →', 1);
+  controls.append(back, menu, next);
+  figures[0].before(controls);
+  return active => {
+    const index = figures.indexOf(active);
+    menu.selectedIndex = index;
+    back.disabled = index === 0;
+    next.disabled = index === figures.length - 1;
+    figures.forEach(figure => { figure.hidden = figure !== active; });
+  };
+}
+
 const bursts = Array.from(document.querySelectorAll('[data-fit-viewer]'));
 const stages = new Map();
 const showBurst = tabs(bursts, 'Synthetic burst', burst => burst.querySelector('h2').textContent, select);
 for (const burst of bursts) {
   const figures = Array.from(burst.querySelectorAll('figure'));
-  const show = tabs(figures, 'Fit stage', figure => figure.dataset.stage, select);
+  const show = burst.hasAttribute('data-walkthrough')
+    ? walkthrough(figures)
+    : tabs(figures, 'Fit stage', figure => figure.dataset.stage, select);
   stages.set(burst, show);
   show(figures[0]);
 }

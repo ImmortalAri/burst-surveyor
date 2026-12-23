@@ -23,6 +23,7 @@ from make_bursts import CASES, simulate
 EXAMPLES = Path(__file__).resolve().parent
 FIGURES = EXAMPLES.parent / "docs" / "figures"
 INK, TEAL, PURPLE, FIT = "#172d46", "#00796b", "#624593", "#d14b09"
+TRIALS = {"one-component": 1, "three-component": 3, "four-component": 4}
 
 
 def saved_trial(run, event, data, observed, count):
@@ -121,7 +122,8 @@ def overview(path, time, extent, norm, stages, profiles, count, source_hash, par
     profile_axis(top, extent, "Mean (a.u.)")
     profile_axis(delta, extent, "Data − fit")
     label = f"{count}-component fit"
-    overlay(top, time, profiles["observation"], profiles["fit"], label, profiles.get("trial"), parts)
+    overlay(top, time, profiles["observation"], profiles["fit"], label,
+            profiles.get("four-component"), parts)
     top.set_title("Frequency-averaged profile", loc="left", color=INK,
                   weight="bold", fontsize=13, pad=12)
     top.legend(loc="lower right", bbox_to_anchor=(1, 1.023), ncol=3, frameon=False,
@@ -146,10 +148,14 @@ def overview(path, time, extent, norm, stages, profiles, count, source_hash, par
 
 
 def stage(path, time, extent, norm, stages, profiles, key, count, source_hash, parts):
-    fig = Figure(figsize=(9, 5))
+    """Keep the data, time axis and scales fixed while stepping through saved trials."""
+    walkthrough = "four-component" in stages
+    fig = Figure(figsize=(10, 4.25) if walkthrough else (9, 5))
     FigureCanvasAgg(fig)
-    grid = fig.add_gridspec(2, 2, width_ratios=(1, .025), height_ratios=(1, 2.2),
-                            left=.103, right=.895, top=.903, bottom=.123,
+    grid = fig.add_gridspec(2, 2, width_ratios=(1, .025),
+                            height_ratios=(1, 1.34 if walkthrough else 2.2),
+                            left=.103, right=.895, top=.89 if walkthrough else .903,
+                            bottom=.145 if walkthrough else .123,
                             hspace=.095, wspace=.055)
     top = fig.add_subplot(grid[0, 0])
     profile_axis(top, extent, "Mean (a.u.)")
@@ -158,12 +164,13 @@ def stage(path, time, extent, norm, stages, profiles, key, count, source_hash, p
     elif key == "truth":
         top.plot(time, profiles[key], color=PURPLE, lw=1.6, label="Injected")
         top.plot(time, profiles["fit"], color=FIT, lw=2, ls="--", label="Fitted")
+    elif walkthrough and key == "observation":
+        top.step(time, profiles[key], where="mid", color=INK, lw=1.5, label="Observed")
+    elif key in TRIALS:
+        overlay(top, time, profiles["observation"], profiles[key], f"{TRIALS[key]}-component trial")
     else:
-        trial = key == "one-component"
-        overlay(top, time, profiles["observation"], profiles[key if trial else "fit"],
-                "1-component trial" if trial else f"{count}-component fit",
-                profiles.get("trial") if key == "observation" else None,
-                parts if key == "fit" else None)
+        overlay(top, time, profiles["observation"], profiles["fit"], f"{count}-component fit",
+                parts=parts if key == "fit" and not walkthrough else None)
     top.set_ylim(limits(np.concatenate(list(profiles.values()))))
     top.legend(frameon=False, loc="lower center", ncol=3, bbox_to_anchor=(.5, 1),
                borderaxespad=0, handlelength=3.1)
@@ -274,13 +281,13 @@ def render_event(run, event):
             np.testing.assert_allclose(raw, data.e.raw, rtol=1e-6, atol=1e-6)
             stages = {"observation": observed, "truth": truth,
                       "fit": fitted, "residual": observed - fitted}
+            if name == "knife-edge":
+                for key in ("three-component", "four-component"):
+                    stages[key] = saved_trial(run, event, data, observed, TRIALS[key])
         channels = data.indices
         profiles = {k: np.average(v[channels], weights=1 / data.var[channels], axis=0)
                     for k, v in stages.items()}
         parts = pulse_profiles(native, data, fitted)
-        if name == "knife-edge":
-            trial = saved_trial(run, event, data, observed, 4)
-            profiles["trial"] = np.average(trial[channels], weights=1 / data.var[channels], axis=0)
         time = data.t * data.e.coords.dt * 1000
         dt = (time[1] - time[0]) / 2
         freq = data.e.frequency

@@ -56,7 +56,9 @@ class GalleryTests(unittest.TestCase):
                     if name == "knife-edge":
                         self.assertLess(event["residual_peak"], 3)
                         trials = read(run / event["primary_receipt"])["trials"]
+                        three = max((t for t in trials if t["n"] == 3), key=lambda t: t["gain"])
                         four = max((t for t in trials if t["n"] == 4), key=lambda t: t["gain"])
+                        self.assertLess(three["gain"], four["gain"])
                         self.assertLess(four["gain"], event["gain"])
                         np.testing.assert_allclose(np.sort(params["burst_width"]) * 1000,
                                                    [.32, .62, .66, 1.43, 2.62], atol=.08)
