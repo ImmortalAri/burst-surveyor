@@ -1,4 +1,4 @@
-"""Recreate the gallery observations without using Surveyor's pulse model."""
+"""Recreate the gallery observations without using burst surveyor's pulse model."""
 
 import argparse
 import json

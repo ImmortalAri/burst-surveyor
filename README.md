@@ -1,6 +1,6 @@
-# Burst Surveyor
+# burst surveyor
 
-Burst Surveyor fits overlapping radio pulses on a dedispersed frequency–time grid. It saves the fitted signal and residuals. The default search runs on a CPU with NumPy and SciPy.
+burst surveyor fits overlapping radio pulses on a dedispersed frequency–time grid. It saves the fitted signal and residuals. The default search runs on a CPU with NumPy and SciPy.
 
 [![The observed profile and final five-component fit above the reconstructed spectrum of a simulated burst.](docs/figures/knife-edge-views/fit.png)](https://immortalari.github.io/burst-surveyor/#knife-edge)
 
@@ -31,4 +31,4 @@ The default search uses channel centres. It does not correct unresolved intra-ch
 
 ## Citation
 
-Cite [Burst Surveyor](CITATION.cff) with the revision used. The pulse and spectral conventions follow [Fonseca et al. (2024)](https://doi.org/10.3847/1538-4365/ad27d6). See the [upstream attribution](vendor/NOTICE.md) and [MIT license](LICENSE).
+Cite [burst surveyor](CITATION.cff) with the revision used. The pulse and spectral conventions follow [Fonseca et al. (2024)](https://doi.org/10.3847/1538-4365/ad27d6). See the [upstream attribution](vendor/NOTICE.md) and [MIT license](LICENSE).

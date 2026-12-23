@@ -1,4 +1,4 @@
-# How Burst Surveyor fits a burst
+# How burst surveyor fits a burst
 
 The default `bounded` search estimates a provisional reconstruction from a dedispersed intensity array. A temporal component has one Gaussian centre and width at all frequencies before propagation. A spectral feature need not imply a second arrival.
 
@@ -24,7 +24,7 @@ $$H_i(v)=\Phi(z)-\exp(q^2/2-qz)\Phi(z-q).$$
 
 [model.py](../src/burstsurveyor/science/model.py) evaluates the second term with a scaled complementary error function when $q\ge z$. Contiguous bins share edge evaluations. Derivatives use the same edges, with a short-tail expansion for the cancellation-prone log-timescale derivative. Tests compare the CDF and its derivatives against independent quadrature.
 
-These conventions follow [Fonseca et al. (2024), sections 2–3](https://arxiv.org/html/2311.05829), including the option to eliminate spectral amplitudes from the nonlinear fit. Surveyor implements its own integrals, derivatives and search. The optional reference renderer uses [the pinned FitBurst source](../vendor/NOTICE.md) with time oversampling.
+These conventions follow [Fonseca et al. (2024), sections 2–3](https://arxiv.org/html/2311.05829), including the option to eliminate spectral amplitudes from the nonlinear fit. burst surveyor implements its own integrals, derivatives and search. The optional reference renderer uses [the pinned FitBurst source](../vendor/NOTICE.md) with time oversampling.
 
 **Frequency integration is absent.** Both renderers use channel centres. For a narrow top-hat channel of width $|\Delta\nu|$, the approximate sweep within it is $2K\,|{\rm DM}_{\rm uncorr}|\,|\Delta\nu|/\nu^3$. The uncorrected intra-channel DM depends on how the original voltages were processed. The residual DM between channel centres generally cannot supply it. Check the instrument response before interpreting a fitted width or tail. See [Fonseca et al., section 2.4](https://arxiv.org/html/2311.05829#S2.SS4) and the [CHIME/FRB morphology analysis](https://doi.org/10.3847/1538-4357/ac33ac).
 
@@ -79,4 +79,4 @@ The final exporter can update fixed-shape smooth strengths if both gains materia
 
 The count is conditional on the proposed shapes, fitting window, bounds and budget. A stalled fit, bound hit or incomplete count search needs review. Noise, sub-bin widths, drift, smearing, intrinsically asymmetric pulses and overlapping tails can trade against DM, scattering and the number of terms. A narrow emitting band may not constrain the extrapolated 600 MHz arrival or fluence. A free spectrum sacrifices spectral slope and curvature estimates.
 
-Surveyor supplies no calibrated FRB parameter errors or posterior probabilities. The optional folded-profile search evaluates a coarse scattering profile at a fixed count with estimated noise. Treat its intervals as conditional diagnostics. Use injection and recovery at the relevant instrumental resolution before inferring a population distribution. See [validation](validation.md) and [input and output conventions](reference.md).
+burst surveyor supplies no calibrated FRB parameter errors or posterior probabilities. The optional folded-profile search evaluates a coarse scattering profile at a fixed count with estimated noise. Treat its intervals as conditional diagnostics. Use injection and recovery at the relevant instrumental resolution before inferring a population distribution. See [validation](validation.md) and [input and output conventions](reference.md).

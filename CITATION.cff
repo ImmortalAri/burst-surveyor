@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "Cite Burst Surveyor with its revision and acknowledge the FitBurst model conventions."
-title: "Burst Surveyor"
+message: "Cite burst surveyor with its revision and acknowledge the FitBurst model conventions."
+title: "burst surveyor"
 repository-code: "https://github.com/immortalari/burst-surveyor"
 type: software
 version: "0.6.0.dev0"

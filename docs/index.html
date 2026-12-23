@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Synthetic bursts | Burst Surveyor</title>
+  <title>Synthetic bursts | burst surveyor</title>
   <link rel="stylesheet" href="fit-viewer.css">
   <script src="fit-viewer.js" defer></script>
 </head>
 <body>
 <header>
-  <a class="project" href="https://github.com/ImmortalAri/burst-surveyor">Burst Surveyor</a>
+  <a class="project" href="https://github.com/immortalari/burst-surveyor">burst surveyor</a>
   <h1>Synthetic bursts</h1>
   <a href="#reproduce">Reproduce the fits</a>
 </header>
@@ -58,7 +58,7 @@
       <figcaption><strong>Injected signal.</strong> Each pulse has its own spectral peak. Residual dispersion curves the leading edges. The scattering time grows toward low frequencies as ν⁻⁴.</figcaption>
     </figure>
     <figure id="drifting-train-fit" data-stage="Fit">
-      <img src="figures/drifting-train-views/fit.png" width="1440" height="800" alt="Surveyor’s reconstruction of the descending pulse train.">
+      <img src="figures/drifting-train-views/fit.png" width="1440" height="800" alt="burst surveyor’s reconstruction of the descending pulse train.">
       <figcaption><strong>Fitted model.</strong> All five centres at 600 MHz fall within 0.03 ms of the injections. The fitted scattering time there is 1.48 ms, compared with 1.45 ms injected.</figcaption>
     </figure>
     <figure id="drifting-train-residual" data-stage="Residual">
@@ -136,8 +136,8 @@
   </section>
   <section id="reproduce">
     <h2>Reproduce the fits</h2>
-    <p>Profiles show inverse-variance weighted channel means. Dark steps show observations, dashed orange lines show fits and shaded curves show individual fitted components. Full-window views of each event share one viridis scale. The crowded example uses an inverse hyperbolic sine stretch to show the faint precursors. These selected simulations illustrate the fits. See the <a href="https://github.com/ImmortalAri/burst-surveyor/blob/main/docs/validation.md">validation study</a> for recovery rates.</p>
-    <p><a href="https://github.com/ImmortalAri/burst-surveyor#readme">Install Burst Surveyor</a> from the checkout. Run these commands at the repository root with fresh output directories. The renderer replaces the corresponding figures.</p>
+    <p>Profiles show inverse-variance weighted channel means. Dark steps show observations, dashed orange lines show fits and shaded curves show individual fitted components. Full-window views of each event share one viridis scale. The crowded example uses an inverse hyperbolic sine stretch to show the faint precursors. These selected simulations illustrate the fits. See the <a href="https://github.com/immortalari/burst-surveyor/blob/main/docs/validation.md">validation study</a> for recovery rates.</p>
+    <p><a href="https://github.com/immortalari/burst-surveyor#readme">Install burst surveyor</a> from the checkout. Run these commands at the repository root with fresh output directories. The renderer replaces the corresponding figures.</p>
     <pre><code>burstsurveyor fit examples/events gallery-run --workers 1
 burstsurveyor verify gallery-run
 python examples/render_synthetic_examples.py gallery-run</code></pre>
